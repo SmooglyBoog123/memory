@@ -134,8 +134,11 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* cards */
 .cardgrid { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; align-items: flex-end; }
-.cardgrid .grid { display: grid; grid-template-columns: repeat(13, 56px); grid-auto-rows: 78px; gap: 2px; }
-.cardgrid .c.pic img { width: 50px; height: 70px; display: block; transition: transform .11s ease-out; -webkit-user-drag: none; }
+.cardgrid .grid { display: grid; grid-template-columns: repeat(13, 56px); grid-auto-rows: 84px; gap: 2px; }
+.cardgrid .c.pic img { width: 50px; height: 75px; display: block; margin: 5px auto 0; transition: transform .11s ease-out; -webkit-user-drag: none; }
+/* phone: the top corner of each card, like a fanned hand */
+.cardgrid .c.crop { overflow: hidden; border-radius: 7px; align-items: flex-start; justify-content: flex-start; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.cardgrid .c.crop img { width: 165%; display: block; margin: -1% 0 0 -5%; -webkit-user-drag: none; pointer-events: none; }
 .cardgrid .c {
   display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; border-radius: 10px;
   cursor: pointer; transition: background-color .12s, opacity .12s;
@@ -156,7 +159,7 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .review .cell { width: 64px; margin: 3px; padding: 6px 0 4px; border-radius: 10px; text-align: center; }
 .review .cell.bad { background: var(--errbg); }
 .review .a { font-size: 24px; font-weight: 600; line-height: 1.2; }
-.review img.a { width: 52px; height: 73px; display: block; margin: 0 auto 3px; }
+.review img.a { width: 52px; height: 78px; display: block; margin: 0 auto 3px; }
 .review .p { font-size: 13px; color: var(--err); min-height: 16px; }
 .review.digits .cell { width: 40px; margin: 2px; padding: 4px 0 2px; border-radius: 8px; }
 .review.digits .a { font-size: 26px; }
@@ -227,14 +230,14 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .result .scores { position: static; transform: none; margin-top: 22px; }
   .review .cell { width: 52px; }
   .review .a { font-size: 20px; }
-  .review img.a { width: 40px; height: 56px; }
+  .review img.a { width: 40px; height: 60px; }
   .review.digits .cell { width: 28px; margin: 1px; }
   .review.digits .a { font-size: 20px; }
   .review.digits .cell.g { margin-left: 8px; }
   .hglyph { font-size: 84px; }
   .cardgrid { bottom: calc(var(--bottom) + 16px); }
-  .cardgrid .grid { grid-template-columns: repeat(4, 19vw); grid-auto-rows: 34px; gap: 2px 6px; }
-  .cardgrid .c { font-size: 19px; background: #fff; border: 1px solid #E2DACB; border-radius: 6px; }
+  .cardgrid .grid { grid-template-columns: repeat(4, 19vw); grid-auto-rows: 36px; gap: 3px 6px; }
+  .cardgrid .c { font-size: 19px; }
   .cardgrid .done { margin-left: 6px; }
   .geo .prompt { font-size: 26px; bottom: calc(var(--bottom) + 26px); }
   .geo .note { bottom: calc(var(--bottom) + 8px); }
@@ -245,3 +248,25 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
   #timer { font-size: 22px; top: calc(var(--top) + 20px); }
   .page { inset: 80px 8px 92px; }
 }
+
+/* who is logged in (top right) */
+.corner.who { font-size: 15px; padding: 9px 4px 9px 10px; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* profiles */
+.pnames .word { padding: 0 22px 20px; }
+.plabel { font-size: 17px; color: var(--mute); margin-bottom: 22px; }
+.pdots { display: flex; gap: 22px; }
+.pdots span { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--faint); transition: background-color .1s, border-color .1s; }
+.pdots span.on { background: var(--ink); border-color: var(--ink); }
+.pdots span.bad { background: var(--err); border-color: var(--err); }
+.pname input {
+  font: 300 30px var(--font); color: var(--ink); text-align: center; width: 280px; max-width: 80vw; background: transparent;
+  border: 0; border-bottom: 1.5px solid var(--accent); outline: none; padding: 0 0 2px; border-radius: 0;
+}
+.shake { animation: shake .36s; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-7px); } 80% { transform: translateX(4px); } }
+
+/* satellite map: soft fades at the top and bottom */
+.geo .fade { position: absolute; left: 0; right: 0; pointer-events: none; display: none; }
+.geo .fade.top { top: 0; height: 110px; background: linear-gradient(rgba(248,241,240,.92), rgba(248,241,240,0)); }
+.geo .fade.bottom { bottom: 0; height: 120px; background: linear-gradient(rgba(248,241,240,0), rgba(248,241,240,.92)); }

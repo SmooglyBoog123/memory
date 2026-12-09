@@ -65,12 +65,22 @@ click: a name appears at the bottom. Tap that place on the map. Right on the fir
 type: one place is lit up. Type its name and tap Go. Accents and capitals don't matter. A wrong or blank answer shows the right name in green. Tap Go again to go on.
 Only places you can see on the map are tested, so far-away islands of a country are left out.
 At the end you see your score and time. If you didn't beat your best, your best shows under it. Tap the score to do the same test again. ‹ goes back to the map.
-Map data: Natural Earth (public domain).
+Map data: Natural Earth (public domain). Satellite pictures: Sentinel-2 cloudless 2020 by EOX (s2maps.eu, CC BY-NC-SA 4.0, contains modified Copernicus Sentinel data 2020).
 
 # Settings
 The cog next to ? opens settings.
-reset: choose π, ♠, #, 🌐 or all, then tap sure? to clear the scores, best times and unlocked levels for that side.
+reset: choose π, ♠, #, 🌐 or all, then tap sure? to clear your scores, best times and unlocked levels for that side. Only your own scores are reset.
+satellite: turns the faint satellite picture under the geography maps on or off (lit up when on). It needs the internet; pictures already seen keep working offline. Each person has their own setting.
 
-# On this phone
-Scores are kept on this phone only, separate from the computer.
+# People
+Each person has their own scores, levels and settings, with a 4-digit PIN.
+When more than one person is set up, the app starts on the list of names. Tap your name and type your PIN on the keypad.
+The first time someone logs in, the 4 digits they type become their PIN ("new" shows over the dots).
++ adds a person: type the name, tap Go, then choose their PIN.
+Your name shows at the top right next to the cog. Tap it to switch to someone else.
+remove: tap it, then a name, then type that person's PIN.
+
+# On this device
+Scores are kept on this device only, separate from the computer and other phones.
 Everything works offline once the app has opened once.
+Card pictures: the "English pattern" deck by Dmitry Fomin (Wikimedia Commons, CC0).

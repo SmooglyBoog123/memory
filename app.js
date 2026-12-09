@@ -97,24 +97,67 @@
     return s;
   }
 
-  // ================================================================ saved data (this phone only)
-  const KEY = 'memory.scores';
+  // ================================================================ saved data (this device only)
+  // memory.profiles lists the people; memory.p.<name> holds each one's scores.
+  const KEY = 'memory.scores', PKEY = 'memory.profiles';
   const Store = {
-    data: null,
+    data: null, current: '', list: { last: '', profiles: [] },
     load() {
+      try { this.list = JSON.parse(localStorage.getItem(PKEY)) || null; } catch (e) { this.list = null; }
+      if (!this.list || !Array.isArray(this.list.profiles)) this.list = { last: '', profiles: [] };
+      if (!this.list.profiles.length) {
+        // the first time with profiles: the scores so far are Kayden's
+        try { const old = localStorage.getItem(KEY); if (old && !localStorage.getItem('memory.p.Kayden')) localStorage.setItem('memory.p.Kayden', old); } catch (e) { }
+        this.list = { last: 'Kayden', profiles: [{ name: 'Kayden', pin: '' }] };
+        this.saveList();
+      }
+      this.data = this.fix({});
+    },
+    saveList() { try { localStorage.setItem(PKEY, JSON.stringify(this.list)); } catch (e) { } },
+    find(name) { return this.list.profiles.find(p => p.name.toLowerCase() === String(name || '').toLowerCase()) || null; },
+    use(name) {
+      this.current = name;
       let d = null;
-      try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
+      try { d = JSON.parse(localStorage.getItem('memory.p.' + name)); } catch (e) { d = null; }
       this.data = this.fix(d || {});
+      this.list.last = name;
+      this.saveList();
+    },
+    // not real security: just keeps family members out of each other's scores
+    hash(name, pin) {
+      let h = 2166136261;
+      for (const c of 'memory|' + name.toLowerCase() + '|' + pin) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+      return h.toString(16);
+    },
+    hasPin(p) { return !!p.pin; },
+    checkPin(p, pin) { return p.pin === this.hash(p.name, pin); },
+    setPin(p, pin) { p.pin = this.hash(p.name, pin); this.saveList(); },
+    addProfile(name) {
+      name = String(name || '').trim();
+      if (!name || name.length > 20 || this.find(name)) return null;
+      const p = { name, pin: '' };
+      this.list.profiles.push(p);
+      this.saveList();
+      return p;
+    },
+    removeProfile(p) {
+      this.list.profiles = this.list.profiles.filter(q => q !== p);
+      try {
+        const d = localStorage.getItem('memory.p.' + p.name);
+        if (d) localStorage.setItem('memory.removed.' + p.name, d);
+        localStorage.removeItem('memory.p.' + p.name);
+      } catch (e) { }
+      this.saveList();
     },
     fix(d) {
       const def = { PiTest: [], PiUnlocked: 1, PiBest: {}, CardTest: {}, CardUnlocked: 1, CardBest: {}, PiPos: 0, PiStep: 1, CardSecs: 60,
-        NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {} };
+        NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {}, Satellite: false };
       for (const k in def) if (d[k] == null) d[k] = def[k];
       if ([1, 5, 10, 100].indexOf(d.PiStep) < 0) d.PiStep = 1;
       if ([1, 5, 10, 100].indexOf(d.NumStep) < 0) d.NumStep = 1;
       return d;
     },
-    save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { } },
+    save() { if (!this.current) return; try { localStorage.setItem('memory.p.' + this.current, JSON.stringify(this.data)); } catch (e) { } },
     add(list, s) {
       list.push(s);
       list.sort((a, b) => a.N !== b.N ? b.N - a.N : a.Secs - b.Secs);
@@ -124,7 +167,7 @@
     best(d, level, secs) { const k = String(level); if (d[k] == null || secs < d[k]) d[k] = secs; },
     getBest(d, level) { const v = d[String(level)]; return v == null ? null : v; },
     reset(pi, cards, num, geo) {
-      try { localStorage.setItem(KEY + '.bak', JSON.stringify(this.data)); } catch (e) { }
+      try { localStorage.setItem('memory.p.' + this.current + '.bak', JSON.stringify(this.data)); } catch (e) { }
       const d = this.data;
       if (pi) { d.PiTest = []; d.PiUnlocked = 1; d.PiBest = {}; d.PiPos = 0; }
       if (cards) { d.CardTest = {}; d.CardUnlocked = 1; d.CardBest = {}; }
@@ -133,11 +176,10 @@
       this.save();
     }
   };
-
   // ================================================================ the shell: corners, timer, keypad, screen stack
   const Shell = {
     stack: [],
-    host: $('#host'), timer: $('#timer'), back: $('#back'), cog: $('#cog'), help: $('#help'), keypad: $('#keypad'),
+    host: $('#host'), timer: $('#timer'), back: $('#back'), cog: $('#cog'), help: $('#help'), keypad: $('#keypad'), who: $('#who'),
     get current() { return this.stack[this.stack.length - 1]; },
     go(s) { this.stack.push(s); this.show(s, true); },
     replace(s) { const o = this.stack.pop(); if (o) o.closed(); this.go(s); },
@@ -155,7 +197,10 @@
       if (!(s instanceof Home)) setPage(THEMES[s.theme].bg);
       this.back.classList.toggle('hidden', this.stack.length <= 1);
       this.help.classList.toggle('hidden', s instanceof Help);
-      this.cog.classList.toggle('hidden', s instanceof Settings);
+      this.cog.classList.toggle('hidden', s instanceof Settings || s instanceof Profiles);
+      this.help.classList.toggle('hidden', s instanceof Help || s instanceof Profiles);
+      this.who.textContent = Store.current;
+      this.who.style.display = s instanceof Profiles ? 'none' : '';
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       s.enter(first);
       this.applyTimer(s);
@@ -183,6 +228,9 @@
       this.keypad.classList.toggle('on', on);
       document.documentElement.style.setProperty('--kb', on ? this.keypad.offsetHeight + 'px' : '0px');
     },
+    // clears every open screen and starts again from s (after logging in or out)
+    restart(s) { while (this.stack.length) this.stack.pop().closed(); this.go(s); },
+    switchProfile() { Store.save(); this.restart(new Profiles()); },
     toggleHelp() {
       const c = this.current;
       if (c instanceof Help) this.backOne();
@@ -296,48 +344,12 @@
     else b.style.fontSize = size + 'px';
   }
   // a card picture is a bit taller than the digits would be
-  const cardH = size => size * 1.15, cardW = size => cardH(size) * 250 / 350;
+  const cardH = size => size * 1.15, cardW = size => cardH(size) * 500 / 750;
 
   // ================================================================ card pictures
-  // Drawn as SVG: white face, rank and suit in two corners, the classic pip layout for 2-10,
-  // one big pip for aces, a framed letter for J Q K. Suits are shapes, so phones never swap in emoji.
-  const CardArt = (() => {
-    const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    const suit = [
-      'M50 4C60 22 96 40 96 62C96 76 85 84 74 84C65 84 58 80 54 74C55 84 60 92 68 96L32 96C40 92 45 84 46 74C42 80 35 84 26 84C15 84 4 76 4 62C4 40 40 22 50 4Z',
-      'M50 92C20 70 4 52 4 32C4 16 16 6 29 6C39 6 46 12 50 20C54 12 61 6 71 6C84 6 96 16 96 32C96 52 80 70 50 92Z',
-      'M50 4L86 50L50 96L14 50Z',
-      'M30 28A20 20 0 1 0 70 28A20 20 0 1 0 30 28ZM8 60A20 20 0 1 0 48 60A20 20 0 1 0 8 60ZM52 60A20 20 0 1 0 92 60A20 20 0 1 0 52 60ZM45 56C45 76 40 89 31 96L69 96C60 89 55 76 55 56Z'
-    ];
-    const T3 = 1 / 3, S6 = 1 / 6;
-    const pips = [null, [1, 0, 1, 1], [1, 0, 1, .5, 1, 1], [0, 0, 2, 0, 0, 1, 2, 1], [0, 0, 2, 0, 0, 1, 2, 1, 1, .5], [0, 0, 2, 0, 0, 1, 2, 1, 0, .5, 2, .5],
-      [0, 0, 2, 0, 0, 1, 2, 1, 0, .5, 2, .5, 1, .25], [0, 0, 2, 0, 0, 1, 2, 1, 0, .5, 2, .5, 1, .25, 1, .75],
-      [0, 0, 0, T3, 0, 2 * T3, 0, 1, 2, 0, 2, T3, 2, 2 * T3, 2, 1, 1, .5], [0, 0, 0, T3, 0, 2 * T3, 0, 1, 2, 0, 2, T3, 2, 2 * T3, 2, 1, 1, S6, 1, 5 * S6]];
-    const cache = [];
-    const pip = (s, cx, cy, size, flip, ink) =>
-      "<path fill='" + ink + "' d='" + suit[s] + "' transform='translate(" + (cx - size / 2) + ' ' + (cy - size / 2) + ') scale(' + size / 100 + ')' + (flip ? ' rotate(180 50 50)' : '') + "'/>";
-    const text = (t, size, ink, cx, cy) =>
-      "<text x='" + cx + "' y='" + (cy + size * 0.36) + "' font-size='" + size + "' font-weight='600' fill='" + ink +
-      "' text-anchor='middle' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif'>" + t + '</text>';
-    const corner = (r, s, ink) => text(ranks[r], r === 9 ? 34 : 40, ink, 31, 36) + pip(s, 31, 74, 26, false, ink);
-    function make(c) {
-      const r = c % 13, s = Math.floor(c / 13), red = s === 1 || s === 2, ink = red ? '#C0263A' : '#1D1A16';
-      let b = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 250 350'>" +
-        "<rect x='1' y='1' width='248' height='348' rx='16' fill='#FFFFFF' stroke='#D9D1C3' stroke-width='2'/>" +
-        corner(r, s, ink) + "<g transform='rotate(180 125 175)'>" + corner(r, s, ink) + '</g>';
-      if (r === 0) b += pip(s, 125, 175, s === 0 ? 132 : 112, false, ink);
-      else if (r >= 10) {
-        b += "<rect x='62' y='58' width='126' height='234' rx='8' fill='" + (red ? '#FBEEEF' : '#F3F1EC') + "' stroke='" + ink + "' stroke-width='1.5'/>";
-        b += text(ranks[r], 112, ink, 125, 150) + pip(s, 125, 238, 54, false, ink);
-      } else {
-        const p = pips[r];
-        for (let i = 0; i < p.length; i += 2) b += pip(s, 80 + p[i] * 45, 74 + p[i + 1] * 202, 50, p[i + 1] > 0.5, ink);
-      }
-      return 'data:image/svg+xml,' + encodeURIComponent(b + '</svg>');
-    }
-    return { get(c) { return cache[c] || (cache[c] = make(c)); } };
-  })();
-  class ScoreList {
+  // The classic "English pattern" deck by Dmitry Fomin (Wikimedia Commons, CC0): cards/00.png - 51.png,
+  // spades, hearts, diamonds, clubs; each ace, 2-10, jack, queen, king.
+  const CardArt = { get(c) { return 'cards/' + String(c).padStart(2, '0') + '.png'; } };  class ScoreList {
     constructor(parent) { this.el = el('div', 'scores', parent); }
     show(list, hi, extra) {
       this.el.innerHTML = '';
@@ -520,6 +532,129 @@
     }
   }
 
+  // Who is practicing: pick your name, type your 4-digit PIN. Each person has their own scores.
+  // The first time someone logs in, the PIN they type becomes their PIN.
+  class Profiles extends Screen {
+    constructor() {
+      super('plain');
+      const c = el('div', 'center', this.root);
+      this.glyph = el('div', 'mglyph', c);
+      this.glyph.innerHTML = "<svg viewBox='0 0 24 24' width='84' height='84' fill='none' stroke='currentColor' stroke-width='1.3'><circle cx='12' cy='7.5' r='3.6'/><path d='M4.5 20.5c0-4 3.4-6.6 7.5-6.6s7.5 2.6 7.5 6.6z' stroke-linejoin='round'/></svg>";
+      this.glyph.style.marginBottom = '36px';
+      this.label = el('div', 'plabel', c);
+      this.names = el('div', 'row pnames', c);
+      this.dots = el('div', 'pdots', c);
+      this.nameBox = el('div', 'pname', c);
+      this.input = el('input', null, this.nameBox);
+      for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'words'], ['spellcheck', 'false'], ['enterkeyhint', 'go'], ['maxlength', '20']]) this.input.setAttribute(k, v);
+      this.input.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        e.stopPropagation();   // the Enter belongs to this box only
+        const prof = Store.addProfile(this.input.value);
+        if (!prof) { this.shake(this.nameBox); return; }
+        this.chosen = prof;
+        this.input.blur();
+        this.showPin();
+      });
+      this.bar = el('div', 'tabs bottom', this.root);
+      this.st = 'pick'; this.removing = false; this.chosen = null; this.typed = ''; this.busy = false;
+    }
+    enter(first) { if (first) this.showPick(); }
+    wantsKeypad() { return this.st === 'pin'; }
+    show(part) {
+      this.glyph.style.display = part === 'pick' || part === 'new' ? '' : 'none';
+      this.names.style.display = part === 'pick' ? '' : 'none';
+      this.dots.style.display = part === 'pin' ? '' : 'none';
+      this.label.style.display = part === 'pin' && this.label.textContent ? '' : 'none';
+      this.nameBox.style.display = part === 'new' ? '' : 'none';
+      this.st = part;
+      Shell.refreshKeypad();
+    }
+    showPick() {
+      this.chosen = null; this.typed = '';
+      this.setTimer('', null);
+      this.names.innerHTML = '';
+      for (const prof of Store.list.profiles) {
+        const w = word(prof.name, this.names, () => { this.chosen = prof; this.showPin(); });
+        if (this.removing) w.style.color = ERR;
+      }
+      if (!this.removing) { const add = word('+', this.names, () => this.showNew()); add.style.color = 'var(--mute)'; }
+      this.bar.innerHTML = '';
+      if (Store.list.profiles.length) {
+        const t = el('div', 'tab' + (this.removing ? ' on' : ''), this.bar, 'remove');
+        t.addEventListener('click', e => { e.stopPropagation(); this.removing = !this.removing; this.showPick(); });
+      }
+      this.show('pick');
+    }
+    showNew() {
+      this.bar.innerHTML = '';
+      this.input.value = '';
+      this.show('new');
+      this.input.focus();
+    }
+    showPin() {
+      this.typed = '';
+      this.bar.innerHTML = '';
+      this.setTimer(this.chosen.name, 'var(--ink)');
+      // one word over the dots: "new" when this PIN is being set, "remove" when removing
+      this.label.textContent = this.removing ? 'remove' : Store.hasPin(this.chosen) ? '' : 'new';
+      this.label.style.color = this.removing ? ERR : 'var(--mute)';
+      this.paint(false);
+      this.show('pin');
+    }
+    paint(bad) {
+      this.dots.innerHTML = '';
+      for (let i = 0; i < 4; i++) el('span', (i < this.typed.length ? 'on' : '') + (bad ? ' bad' : ''), this.dots);
+    }
+    shake(e) { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+    digit(d) {
+      if (this.st !== 'pin' || this.busy || this.typed.length >= 4) return;
+      this.typed += d;
+      this.paint(false);
+      if (this.typed.length < 4) return;
+      const p = this.chosen;
+      if (this.removing) {
+        if (Store.hasPin(p) && !Store.checkPin(p, this.typed)) { this.wrong(); return; }
+        Store.removeProfile(p);
+        if (Store.current && Store.current.toLowerCase() === p.name.toLowerCase()) Store.current = '';
+        this.removing = this.removing && Store.list.profiles.length > 0;
+        this.showPick();
+        return;
+      }
+      if (!Store.hasPin(p)) Store.setPin(p, this.typed);
+      else if (!Store.checkPin(p, this.typed)) { this.wrong(); return; }
+      Store.use(p.name);
+      Shell.restart(new Home());
+    }
+    wrong() {
+      this.busy = true;
+      this.paint(true);
+      this.shake(this.dots);
+      setTimeout(() => { this.busy = false; this.typed = ''; this.paint(false); }, 450);
+    }
+    key(k) {
+      if (this.st === 'pin') {
+        if (k >= '0' && k <= '9') this.digit(k);
+        else if (k === 'Backspace' && this.typed && !this.busy) { this.typed = this.typed.slice(0, -1); this.paint(false); }
+        else if (k === 'Escape' || (k === 'Enter' && !this.typed)) this.showPick();
+        else return k === 'Enter';
+        return true;
+      }
+      if (this.st === 'new' && k === 'Escape') { this.showPick(); return true; }
+      if (this.st === 'pick') {
+        const i = +k - 1;
+        if (k >= '1' && k <= '9' && i < Store.list.profiles.length) { this.chosen = Store.list.profiles[i]; this.showPin(); return true; }
+        if ((k === 'Enter' || k === ' ') && !this.removing) {
+          this.chosen = Store.find(Store.list.last) || Store.list.profiles[0];
+          if (this.chosen) { this.showPin(); return true; }
+        }
+        if (k === 'Escape' && this.removing) { this.removing = false; this.showPick(); return true; }
+      }
+      return false;
+    }
+    onBack() { if (this.st !== 'pick' || this.removing) { this.removing = false; this.showPick(); return true; } return false; }
+  }
   // Settings: reset progress for one side or all of it. Two taps so nothing is lost by accident.
   class Settings extends Screen {
     constructor(theme) {
@@ -538,7 +673,13 @@
     build() {
       const row = this.row;
       row.innerHTML = '';
-      if (this.stage === 0) { word('reset', row, () => this.to(1)); return; }
+      if (this.stage === 0) {
+        word('reset', row, () => this.to(1));
+        // satellite map on / off (lit in the accent color when on)
+        const w = word('satellite', row, () => this.toggleSat());
+        w.style.color = Store.data.Satellite ? THEMES.geo.accent : 'var(--mute)';
+        return;
+      }
       if (this.stage === 3) { const w = word('done', row, null); w.style.color = OK; return; }
       for (let i = 0; i < 5; i++) {
         if (this.stage === 2 && i === this.armed) {
@@ -558,10 +699,12 @@
       this.to(3);
       this.timerId = setTimeout(() => this.to(0), 1100);
     }
+    toggleSat() { Store.data.Satellite = !Store.data.Satellite; Store.save(); this.build(); }
     closed() { clearTimeout(this.timerId); }
     key(k) {
       if (k === 'Escape' && (this.stage === 1 || this.stage === 2)) { this.to(this.stage - 1); return true; }
       if (this.stage === 0 && (k === '1' || k === 'Enter' || k === ' ')) { this.to(1); return true; }
+      if (this.stage === 0 && k === '2') { this.toggleSat(); return true; }
       if ((this.stage === 1 || this.stage === 2) && k >= '1' && k <= '5') { this.arm(+k - 1); return true; }
       if (this.stage === 2 && k === 'Enter') { this.confirm(); return true; }
       return false;
@@ -701,6 +844,7 @@
         if (!isNaN(n)) this.b.jumpTo(n);
         this.pos.blur();
         e.preventDefault();
+        e.stopPropagation();
       });
       this.pos.addEventListener('blur', () => { this.pos.value = fmt(this.b.place); });
       this.b.moved = () => { this.pos.value = fmt(this.b.place); setPos(this.b.place); };
@@ -998,10 +1142,9 @@
       if (portrait) { for (let r = 0; r < 13; r++) for (let s = 0; s < 4; s++) order.push(s * 13 + r); }
       else for (let c = 0; c < 52; c++) order.push(c);
       for (const c of order) {
-        // computer: small card pictures; phone: compact name chips that fit 13 rows
-        const cell = el('div', 'c' + (portrait ? '' : ' pic'), this.grid, portrait ? Deck.name(c) : null);
-        if (portrait) cell.style.color = Deck.color(c);
-        else { const im = el('img', null, cell); im.src = CardArt.get(c); im.alt = Deck.name(c); }
+        // computer: small whole cards; phone: the top corner of each card, like a fanned hand, so 13 rows fit
+        const cell = el('div', 'c ' + (portrait ? 'crop' : 'pic'), this.grid);
+        const im = el('img', null, cell); im.src = CardArt.get(c); im.alt = Deck.name(c);
         cell.addEventListener('click', () => this.pick(c));
         this.cells[c] = cell;
       }
@@ -1298,6 +1441,27 @@
       return [l * this.k, p];
     }
     p(lon, lat) { const r = this.raw(lon, lat); return [this.ox + r[0] * this.s, this.oy - r[1] * this.s]; }
+    // from a point on the map back to [lon, lat]; null off the edge of the world
+    inverse(X, Y) {
+      const x = (X - this.ox) / this.s, y = (this.oy - Y) / this.s;
+      if (this.ee) {
+        const A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796, M = Math.sqrt(3) / 2;
+        let th = y;
+        for (let i = 0; i < 12; i++) {
+          const t2 = th * th, t6 = t2 * t2 * t2;
+          const step = (th * (A1 + A2 * t2 + t6 * (A3 + A4 * t2)) - y) / (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2));
+          th -= step;
+          if (Math.abs(step) < 1e-10) break;
+        }
+        const u2 = th * th, u6 = u2 * u2 * u2;
+        const l = 3 * x * (A1 + 3 * A2 * u2 + u6 * (7 * A3 + 9 * A4 * u2)) / (2 * Math.sqrt(3) * Math.cos(th));
+        const sp = Math.sin(th) / M;
+        if (Math.abs(sp) > 1 || Math.abs(l) > Math.PI) return null;
+        return [this.lon0 + l * 180 / Math.PI, Math.asin(sp) * 180 / Math.PI];
+      }
+      const lat = y * 180 / Math.PI;
+      return Math.abs(lat) > 90 ? null : [this.lon0 + x / this.k * 180 / Math.PI, lat];
+    }
     continuous(a, b) { return Math.abs(Proj.wrap(a - this.lon0) - Proj.wrap(b - this.lon0)) < 180; }
     rawBounds(b) {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -1323,7 +1487,87 @@
     rect(box) { const b = this.rawBounds(box); return { x: this.ox + b.x * this.s, y: this.oy - (b.y + b.h) * this.s, w: b.w * this.s, h: b.h * this.s }; }
   }
 
-  const MAP = { land: '#EAD6D4', hot: '#DCB9BC', ctx: '#F1E7E5', edge: '#FFFFFF', ctxEdge: '#F8F1F0', right: '#C6E0CC', wrong: '#F0C0B6', ring: '#C9A7AB' };
+  const MAP_PLAIN = { land: '#EAD6D4', hot: '#DCB9BC', ctx: '#F1E7E5', edge: '#FFFFFF', ctxEdge: '#F8F1F0', right: '#C6E0CC', wrong: '#F0C0B6', ring: '#C9A7AB' };
+  // the same colors, see-through, for the satellite map
+  const MAP_SAT = { land: 'rgba(244,230,228,.22)', hot: 'rgba(220,185,188,.56)', ctx: 'rgba(248,241,240,.6)', edge: '#FFFFFF', ctxEdge: 'rgba(255,255,255,.4)',
+    right: 'rgba(198,224,204,.72)', wrong: 'rgba(240,192,182,.72)', ring: '#C9A7AB' };
+  let MAP = MAP_PLAIN;
+
+  // Satellite pictures: Sentinel-2 cloudless 2020 by EOX (s2maps.eu, CC BY-NC-SA 4.0, contains modified
+  // Copernicus Sentinel data 2020), the same tiles the map printer uses. Web-Mercator tiles are redrawn
+  // pixel by pixel in the map's own projection.
+  const Sat = {
+    tiles: new Map(),
+    tile(z, x, y) {
+      const key = z + '/' + x + '/' + y;
+      if (!this.tiles.has(key)) this.tiles.set(key, new Promise(res => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
+        im.src = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/' + z + '/' + y + '/' + x + '.jpg';
+      }));
+      return this.tiles.get(key);
+    },
+    async render(P, area) {
+      const d = Math.min(1, Math.sqrt(1.2e6 / Math.max(1, area.w * area.h)));
+      const ow = Math.max(1, Math.floor(area.w * d)), oh = Math.max(1, Math.floor(area.h * d));
+      const lons = new Float64Array(ow * oh), lats = new Float64Array(ow * oh), ok = new Uint8Array(ow * oh);
+      const mid = P.inverse(area.x + area.w / 2, area.y + area.h / 2) || [0, 0], ref = mid[0];
+      for (let j = 0; j < oh; j++) for (let i = 0; i < ow; i++) {
+        const r = P.inverse(area.x + (i + 0.5) / d, area.y + (j + 0.5) / d);
+        if (!r || r[1] > 85 || r[1] < -85) continue;
+        const k = j * ow + i;
+        lons[k] = ref + Proj.wrap(r[0] - ref); lats[k] = r[1]; ok[k] = 1;
+      }
+      // zoom level: one tile pixel about one picture pixel
+      let dlon = 0.05;
+      const r2 = P.inverse(area.x + area.w / 2 + 1 / d, area.y + area.h / 2);
+      if (r2) dlon = Math.max(1e-6, Math.abs(Proj.wrap(r2[0] - ref)));
+      let z = Math.max(1, Math.min(10, Math.round(Math.log2(360 / (256 * dlon)))));
+      const MX = (lon, n) => (lon + 180) / 360 * n;
+      const MY = (lat, n) => { const f = lat * Math.PI / 180; return (1 - Math.log(Math.tan(f) + 1 / Math.cos(f)) / Math.PI) / 2 * n; };
+      let x0, x1, y0, y1;
+      for (;;) {
+        x0 = y0 = Infinity; x1 = y1 = -Infinity;
+        const n = 256 * (1 << z);
+        for (let k = 0; k < ok.length; k += 7) {
+          if (!ok[k]) continue;
+          const tx = Math.floor(MX(lons[k], n) / 256), ty = Math.floor(MY(lats[k], n) / 256);
+          if (tx < x0) x0 = tx; if (tx > x1) x1 = tx; if (ty < y0) y0 = ty; if (ty > y1) y1 = ty;
+        }
+        if (x0 > x1) return null;
+        x0--; y0--; x1++; y1++;
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 60 || z === 1) break;
+        z--;
+      }
+      const tiles = 1 << z;
+      y0 = Math.max(0, y0); y1 = Math.min(tiles - 1, y1);
+      const mosaic = document.createElement('canvas');
+      mosaic.width = (x1 - x0 + 1) * 256; mosaic.height = (y1 - y0 + 1) * 256;
+      const mc = mosaic.getContext('2d');
+      const jobs = [];
+      let got = 0;
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++)
+        jobs.push(this.tile(z, ((tx % tiles) + tiles) % tiles, ty).then(im => { if (im) { got++; mc.drawImage(im, (tx - x0) * 256, (ty - y0) * 256); } }));
+      await Promise.all(jobs);
+      if (!got) return null;   // offline
+      let src;
+      try { src = mc.getImageData(0, 0, mosaic.width, mosaic.height).data; } catch (e) { return null; }
+      const out = document.createElement('canvas');
+      out.width = ow; out.height = oh;
+      const oc = out.getContext('2d'), img = oc.createImageData(ow, oh), dst = img.data, size = 256 * tiles;
+      for (let k = 0; k < ok.length; k++) {
+        if (!ok[k]) continue;
+        const mx = Math.floor(MX(lons[k], size)) - x0 * 256, my = Math.floor(MY(lats[k], size)) - y0 * 256;
+        if (mx < 0 || my < 0 || mx >= mosaic.width || my >= mosaic.height) continue;
+        const s = (my * mosaic.width + mx) * 4, o = k * 4;
+        dst[o] = src[s]; dst[o + 1] = src[s + 1]; dst[o + 2] = src[s + 2]; dst[o + 3] = 255;
+      }
+      oc.putImageData(img, 0, 0);
+      return await new Promise(res => out.toBlob(b => res(b ? URL.createObjectURL(b) : null), 'image/png'));
+    }
+  };
 
   class GeoScreen extends Screen {
     constructor() {
@@ -1332,6 +1576,9 @@
       this.svg = sv('svg', { class: 'map' }, this.root);
       // the camera: drag to pan, pinch or wheel to zoom; maps are drawn inside it
       this.cam = sv('g', {}, this.svg);
+      // on the satellite map the top and bottom edges fade to the page color, so names and words stay easy to read
+      this.fades = [el('div', 'fade top', this.root), el('div', 'fade bottom', this.root)];
+      this.satGen = 0;
       this.z = 1; this.px = 0; this.py = 0; this.ratio = 1; this.scalers = [];
       this.ptrs = new Map(); this.gesture = null; this.pinch = null; this.justMoved = false;
       this.svg.addEventListener('pointerdown', e => this.down(e));
@@ -1354,7 +1601,7 @@
       this.answerBox = el('div', 'answer', this.root);
       this.answer = el('input', null, this.answerBox);
       for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'words'], ['spellcheck', 'false'], ['enterkeyhint', 'go']]) this.answer.setAttribute(k, v);
-      this.answer.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.answerEnter(); } });
+      this.answer.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.answerEnter(); } });
       this.answer.addEventListener('input', () => { if (!this.waiting) this.answer.className = ''; });
       this.answerBox.style.display = 'none';
       this.note = el('div', 'note', this.root);
@@ -1397,6 +1644,10 @@
       this.scalers = [];
       this.setCam(1, 0, 0);
       this.layer = sv('g', { class: 'layer' }, this.cam);
+      const sat = !!Store.data.Satellite;
+      MAP = sat ? MAP_SAT : MAP_PLAIN;
+      for (const f of this.fades) f.style.display = sat ? 'block' : 'none';
+      if (sat) this.loadSat(this.layer, this.proj, this.view);
       const ctx = [];
       const C = Geo.countries;
       if (this.lv === 0) {
@@ -1431,6 +1682,19 @@
       this.showName();
     }
 
+    // the faint satellite picture under the map: made in the background, faded in when ready
+    async loadSat(layer, P, v) {
+      const gen = ++this.satGen;
+      let url = null;
+      try { url = await Sat.render(P, v); } catch (e) { url = null; }
+      if (!url || gen !== this.satGen || layer !== this.layer) return;
+      const im = sv('image', { x: v.x, y: v.y, width: v.w, height: v.h, preserveAspectRatio: 'none', href: url, 'pointer-events': 'none' });
+      im.style.opacity = 0;
+      im.style.transition = 'opacity .45s ease';
+      layer.insertBefore(im, layer.firstChild);
+      void im.getBoundingClientRect();
+      im.style.opacity = 0.36;
+    }
     spot(place, ref, fill) {
       const s = { place, ref, cont: -1, base: fill, els: [], bounds: null, center: null, isCity: false, testable: false, opens: false };
       this.spots.push(s);
@@ -1836,6 +2100,7 @@
   Shell.back.addEventListener('click', () => Shell.backOne());
   Shell.help.addEventListener('click', () => Shell.toggleHelp());
   Shell.cog.addEventListener('click', () => Shell.toggleSettings());
+  Shell.who.addEventListener('click', () => Shell.switchProfile());
   Shell.timer.addEventListener('click', () => { const s = Shell.current; if (s && s.timerClick) s.timerClick(); });
   window.addEventListener('resize', () => Shell.refreshKeypad());
 
@@ -1844,7 +2109,9 @@
     buildKeypad();
     themeVars(document.body, 'plain');
     setPage(THEMES.plain.bg, true);
-    Shell.go(new Home());
+    // more than one person: log in first; just one: straight in
+    if (Store.list.profiles.length > 1) Shell.go(new Profiles());
+    else { Store.use(Store.list.profiles[0].name); Shell.go(new Home()); }
     try {
       const [pi, help] = await Promise.all([fetch('pi.txt').then(r => r.text()), fetch('help.txt').then(r => r.text())]);
       let d = pi.replace(/\D/g, '');
