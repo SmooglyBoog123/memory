@@ -174,7 +174,8 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .home { cursor: pointer; }
 
 /* geography */
-.geo svg.map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.geo svg.map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.geo svg.map:active { cursor: grabbing; }
 .geo .spot { transition: fill .15s; cursor: pointer; }
 .geo .ctx { pointer-events: none; }
 .geo .layer { transform-origin: 0 0; }
@@ -228,6 +229,12 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .cardgrid .grid { grid-template-columns: repeat(4, 19vw); grid-auto-rows: 34px; gap: 2px 6px; }
   .cardgrid .c { font-size: 19px; }
   .cardgrid .done { margin-left: 6px; }
-  .geo .prompt { font-size: 28px; }
+  .geo .prompt { font-size: 26px; bottom: calc(var(--bottom) + 26px); }
+  .geo .note { bottom: calc(var(--bottom) + 8px); }
+  .geo .tabs.bottom { bottom: calc(var(--bottom) + 20px); }
+  .geo .tab { font-size: 18px; padding: 8px 12px 9px; }
+  .geo.typetouch .answer { top: 44%; }
+  .geo.typetouch .note { top: calc(44% + 52px); }
+  #timer { font-size: 22px; top: calc(var(--top) + 20px); }
   .page { inset: 80px 8px 92px; }
 }
