@@ -63,6 +63,9 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 }
 .strip span.noanim { transition: none; }
 .strip .sub { position: absolute; font-weight: 600; color: var(--ok); line-height: 1; }
+.strip img.card { position: absolute; transition: left .17s ease-out, top .17s ease-out, width .17s ease-out, height .17s ease-out, opacity .17s ease-out; -webkit-user-drag: none; }
+.strip img.card.noanim { transition: none; }
+.strip img.card.cur { filter: drop-shadow(0 4px 11px rgba(58, 42, 16, .14)); }
 
 /* digit pages */
 .page { position: absolute; inset: 80px 20px 92px; display: flex; align-items: center; justify-content: center; }
@@ -131,7 +134,8 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* cards */
 .cardgrid { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; align-items: flex-end; }
-.cardgrid .grid { display: grid; grid-template-columns: repeat(13, 66px); grid-auto-rows: 56px; gap: 4px; }
+.cardgrid .grid { display: grid; grid-template-columns: repeat(13, 56px); grid-auto-rows: 78px; gap: 2px; }
+.cardgrid .c.pic img { width: 50px; height: 70px; display: block; transition: transform .11s ease-out; -webkit-user-drag: none; }
 .cardgrid .c {
   display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; border-radius: 10px;
   cursor: pointer; transition: background-color .12s, opacity .12s;
@@ -152,6 +156,7 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .review .cell { width: 64px; margin: 3px; padding: 6px 0 4px; border-radius: 10px; text-align: center; }
 .review .cell.bad { background: var(--errbg); }
 .review .a { font-size: 24px; font-weight: 600; line-height: 1.2; }
+.review img.a { width: 52px; height: 73px; display: block; margin: 0 auto 3px; }
 .review .p { font-size: 13px; color: var(--err); min-height: 16px; }
 .review.digits .cell { width: 40px; margin: 2px; padding: 4px 0 2px; border-radius: 8px; }
 .review.digits .a { font-size: 26px; }
@@ -200,7 +205,8 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .play:hover, .cardgrid .done:hover { color: var(--accent); }
   .tile.done:hover { background: var(--tilehot); }
   .tile.next:hover { background: var(--accenthot); }
-  .cardgrid .c:not(.used):hover { background: var(--tile); }
+  .cardgrid .c:not(.used):not(.pic):hover { background: var(--tile); }
+  .cardgrid .c.pic:not(.used):hover img { transform: translateY(-5px); }
 }
 
 /* phones */
@@ -221,13 +227,14 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .result .scores { position: static; transform: none; margin-top: 22px; }
   .review .cell { width: 52px; }
   .review .a { font-size: 20px; }
+  .review img.a { width: 40px; height: 56px; }
   .review.digits .cell { width: 28px; margin: 1px; }
   .review.digits .a { font-size: 20px; }
   .review.digits .cell.g { margin-left: 8px; }
   .hglyph { font-size: 84px; }
   .cardgrid { bottom: calc(var(--bottom) + 16px); }
   .cardgrid .grid { grid-template-columns: repeat(4, 19vw); grid-auto-rows: 34px; gap: 2px 6px; }
-  .cardgrid .c { font-size: 19px; }
+  .cardgrid .c { font-size: 19px; background: #fff; border: 1px solid #E2DACB; border-radius: 6px; }
   .cardgrid .done { margin-left: 6px; }
   .geo .prompt { font-size: 26px; bottom: calc(var(--bottom) + 26px); }
   .geo .note { bottom: calc(var(--bottom) + 8px); }

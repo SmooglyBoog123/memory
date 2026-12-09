@@ -1,6 +1,6 @@
 // Keeps every file on the phone so the app works offline.
 // After changing any file, raise the version number so phones pick up the new copy.
-const VERSION = 'memory-2';
+const VERSION = 'memory-3';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'help.txt', 'pi.txt', 'geo.bin', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

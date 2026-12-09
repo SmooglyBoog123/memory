@@ -239,7 +239,7 @@
       let S = Math.max(40, Math.min(this.max, h * 0.55));
       const cx = w / 2, cy = h / 2;
       const first = this.get(this.cur);
-      if (first) { const fw = textWidth(first.text, S); if (fw > w * 0.8) S = Math.max(30, S * w * 0.8 / fw); }
+      if (first && first.card == null) { const fw = textWidth(first.text, S); if (fw > w * 0.8) S = Math.max(30, S * w * 0.8 / fw); }
       let left = 0;
       const keep = new Set();
       for (let d = 0; d <= this.back; d++) {
@@ -249,20 +249,25 @@
         if (!it) break;
         const size = d === 0 ? S : S * 0.40 * Math.pow(0.88, d - 1);
         const op = d === 0 ? 1 : 0.45 * Math.pow(0.80, d - 1);
-        const tw = textWidth(it.text, size);
+        const card = it.card != null;
+        const tw = card ? cardW(size) : textWidth(it.text, size);
         const x = d === 0 ? cx - tw / 2 : left - (d === 1 ? S * 0.14 : size * 0.30) - tw;
-        const y = cy - size * 0.56;
+        const y = card ? cy - cardH(size) / 2 : cy - size * 0.56;
         left = x;
         if (x + tw < -20) break;
         let b = this.blocks.get(idx);
         if (!b) {
-          b = el('span', 'noanim', this.el);
+          if (card) { b = el('img', 'card noanim', this.el); b.src = CardArt.get(it.card); b.alt = it.text; }
+          else b = el('span', 'noanim', this.el);
           this.blocks.set(idx, b);
           if (anim) { place(b, idx > this.last ? x + S * 0.5 : x - size, y, size, 0); void b.offsetWidth; }
         }
-        b.textContent = it.text;
-        b.style.color = it.color;
-        b.style.textDecoration = it.bad ? 'line-through' : '';
+        if (card) b.classList.toggle('cur', d === 0);
+        else {
+          b.textContent = it.text;
+          b.style.color = it.color;
+          b.style.textDecoration = it.bad ? 'line-through' : '';
+        }
         b.classList.toggle('noanim', !anim);
         place(b, x, y, size, op);
         keep.add(idx);
@@ -285,8 +290,53 @@
       }
     }
   }
-  function place(b, x, y, size, op) { b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.fontSize = size + 'px'; b.style.opacity = op; }
+  function place(b, x, y, size, op) {
+    b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.opacity = op;
+    if (b.tagName === 'IMG') { b.style.width = cardW(size) + 'px'; b.style.height = cardH(size) + 'px'; b.style.opacity = op * (op < 1 ? 1.2 : 1); }
+    else b.style.fontSize = size + 'px';
+  }
+  // a card picture is a bit taller than the digits would be
+  const cardH = size => size * 1.15, cardW = size => cardH(size) * 250 / 350;
 
+  // ================================================================ card pictures
+  // Drawn as SVG: white face, rank and suit in two corners, the classic pip layout for 2-10,
+  // one big pip for aces, a framed letter for J Q K. Suits are shapes, so phones never swap in emoji.
+  const CardArt = (() => {
+    const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const suit = [
+      'M50 4C60 22 96 40 96 62C96 76 85 84 74 84C65 84 58 80 54 74C55 84 60 92 68 96L32 96C40 92 45 84 46 74C42 80 35 84 26 84C15 84 4 76 4 62C4 40 40 22 50 4Z',
+      'M50 92C20 70 4 52 4 32C4 16 16 6 29 6C39 6 46 12 50 20C54 12 61 6 71 6C84 6 96 16 96 32C96 52 80 70 50 92Z',
+      'M50 4L86 50L50 96L14 50Z',
+      'M30 28A20 20 0 1 0 70 28A20 20 0 1 0 30 28ZM8 60A20 20 0 1 0 48 60A20 20 0 1 0 8 60ZM52 60A20 20 0 1 0 92 60A20 20 0 1 0 52 60ZM45 56C45 76 40 89 31 96L69 96C60 89 55 76 55 56Z'
+    ];
+    const T3 = 1 / 3, S6 = 1 / 6;
+    const pips = [null, [1, 0, 1, 1], [1, 0, 1, .5, 1, 1], [0, 0, 2, 0, 0, 1, 2, 1], [0, 0, 2, 0, 0, 1, 2, 1, 1, .5], [0, 0, 2, 0, 0, 1, 2, 1, 0, .5, 2, .5],
+      [0, 0, 2, 0, 0, 1, 2, 1, 0, .5, 2, .5, 1, .25], [0, 0, 2, 0, 0, 1, 2, 1, 0, .5, 2, .5, 1, .25, 1, .75],
+      [0, 0, 0, T3, 0, 2 * T3, 0, 1, 2, 0, 2, T3, 2, 2 * T3, 2, 1, 1, .5], [0, 0, 0, T3, 0, 2 * T3, 0, 1, 2, 0, 2, T3, 2, 2 * T3, 2, 1, 1, S6, 1, 5 * S6]];
+    const cache = [];
+    const pip = (s, cx, cy, size, flip, ink) =>
+      "<path fill='" + ink + "' d='" + suit[s] + "' transform='translate(" + (cx - size / 2) + ' ' + (cy - size / 2) + ') scale(' + size / 100 + ')' + (flip ? ' rotate(180 50 50)' : '') + "'/>";
+    const text = (t, size, ink, cx, cy) =>
+      "<text x='" + cx + "' y='" + (cy + size * 0.36) + "' font-size='" + size + "' font-weight='600' fill='" + ink +
+      "' text-anchor='middle' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif'>" + t + '</text>';
+    const corner = (r, s, ink) => text(ranks[r], r === 9 ? 34 : 40, ink, 31, 36) + pip(s, 31, 74, 26, false, ink);
+    function make(c) {
+      const r = c % 13, s = Math.floor(c / 13), red = s === 1 || s === 2, ink = red ? '#C0263A' : '#1D1A16';
+      let b = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 250 350'>" +
+        "<rect x='1' y='1' width='248' height='348' rx='16' fill='#FFFFFF' stroke='#D9D1C3' stroke-width='2'/>" +
+        corner(r, s, ink) + "<g transform='rotate(180 125 175)'>" + corner(r, s, ink) + '</g>';
+      if (r === 0) b += pip(s, 125, 175, s === 0 ? 132 : 112, false, ink);
+      else if (r >= 10) {
+        b += "<rect x='62' y='58' width='126' height='234' rx='8' fill='" + (red ? '#FBEEEF' : '#F3F1EC') + "' stroke='" + ink + "' stroke-width='1.5'/>";
+        b += text(ranks[r], 112, ink, 125, 150) + pip(s, 125, 238, 54, false, ink);
+      } else {
+        const p = pips[r];
+        for (let i = 0; i < p.length; i += 2) b += pip(s, 80 + p[i] * 45, 74 + p[i + 1] * 202, 50, p[i + 1] > 0.5, ink);
+      }
+      return 'data:image/svg+xml,' + encodeURIComponent(b + '</svg>');
+    }
+    return { get(c) { return cache[c] || (cache[c] = make(c)); } };
+  })();
   class ScoreList {
     constructor(parent) { this.el = el('div', 'scores', parent); }
     show(list, hi, extra) {
@@ -839,7 +889,7 @@
     suits: ['♠︎', '♥︎', '♦︎', '♣︎'],
     name(c) { return this.ranks[c % 13] + this.suits[Math.floor(c / 13)]; },
     color(c) { const s = Math.floor(c / 13); return s === 1 || s === 2 ? 'var(--suit)' : 'var(--ink)'; },
-    item(c) { return { text: this.name(c), color: this.color(c) }; },
+    item(c) { return { text: this.name(c), color: this.color(c), card: c }; },
     shuffled() { const d = []; for (let i = 0; i < 52; i++) d.push(i); return shuffle(d); },
     rankOf(k) {
       k = k.toLowerCase();
@@ -948,8 +998,10 @@
       if (portrait) { for (let r = 0; r < 13; r++) for (let s = 0; s < 4; s++) order.push(s * 13 + r); }
       else for (let c = 0; c < 52; c++) order.push(c);
       for (const c of order) {
-        const cell = el('div', 'c', this.grid, Deck.name(c));
-        cell.style.color = Deck.color(c);
+        // computer: small card pictures; phone: compact name chips that fit 13 rows
+        const cell = el('div', 'c' + (portrait ? '' : ' pic'), this.grid, portrait ? Deck.name(c) : null);
+        if (portrait) cell.style.color = Deck.color(c);
+        else { const im = el('img', null, cell); im.src = CardArt.get(c); im.alt = Deck.name(c); }
         cell.addEventListener('click', () => this.pick(c));
         this.cells[c] = cell;
       }
@@ -1021,7 +1073,7 @@
       for (let i = 0; i < shown; i++) {
         const actual = this.deck[i], pick = i < this.picks.length ? this.picks[i] : -1, ok = pick === actual;
         const cell = el('div', 'cell' + (ok ? '' : ' bad'), this.review);
-        const a = el('div', 'a', cell, Deck.name(actual)); a.style.color = Deck.color(actual);
+        const a = el('img', 'a', cell); a.src = CardArt.get(actual); a.alt = Deck.name(actual);
         const p = el('div', 'p', cell, ok ? '' : pick < 0 ? '–' : Deck.name(pick));
         if (!ok && pick >= 0) p.style.textDecoration = 'line-through';
       }
