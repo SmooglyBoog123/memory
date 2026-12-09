@@ -29,6 +29,12 @@
   const fmt = n => n.toLocaleString('en-US');
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   const measure = document.createElement('canvas').getContext('2d');
+  // height of the iPhone's home-bar area (0 elsewhere)
+  let safeProbe = null;
+  function safeBottom() {
+    if (!safeProbe) { safeProbe = el('div', null, document.body); safeProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; }
+    return safeProbe.offsetHeight || 0;
+  }
   function textWidth(s, size) { measure.font = '600 ' + size + 'px ' + FONT; return measure.measureText(s).width; }
   const easeInOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
   function tween(ms, fn, done) {
@@ -201,7 +207,8 @@
       if (!(s instanceof GeoScreen)) document.body.classList.remove('satmap');
       this.help.classList.toggle('hidden', s instanceof Help || s instanceof Profiles);
       this.who.textContent = Store.current;
-      this.who.style.display = s instanceof Profiles ? 'none' : '';
+      // who is logged in: only on the home screen, so it never crowds the other screens' top bars
+      this.who.style.display = s instanceof Home ? '' : 'none';
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       s.enter(first);
       this.applyTimer(s);
@@ -1638,7 +1645,8 @@
       this.spots = []; this.hot = null;
       this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
       const touchType = this.testing && this.typing && coarse;
-      const top = coarse ? 92 : 72, bottom = touchType ? h * 0.56 : coarse ? 62 : 90, side = coarse ? 0 : 24;
+      // phones: keep the map above the bottom bar (and above the iPhone's home bar)
+      const top = coarse ? 92 : 72, bottom = touchType ? h * 0.56 : coarse ? 96 + safeBottom() : 90, side = coarse ? 0 : 24;
       const area = { x: side, y: top, w: Math.max(10, w - 2 * side), h: Math.max(10, h - top - bottom) };
       this.area = area;
       const box = this.boxOf(this.lv, this.cont, this.country, this.region);
@@ -1786,16 +1794,18 @@
       const r = this.path(rings, proj);
       if (r.d) {
         const p = sv('path', { d: r.d, class: 'spot', 'fill-rule': 'evenodd', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, parent || this.layer);
-        if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', MAP === MAP_SAT ? 1.3 : 1); }
-        // satellite: one dark line under all the borders, so the white borders show on any ground
-        if (MAP === MAP_SAT && stroke && !parent) {
-          if (!this.halo) {
-            this.halo = sv('path', { fill: 'none', stroke: 'rgba(0,0,0,.55)', 'stroke-width': 3.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
-            p.parentNode.insertBefore(this.halo, p);
+        if (stroke) {
+          p.setAttribute('stroke', stroke);
+          p.setAttribute('stroke-width', MAP === MAP_SAT ? 1.3 : 1);
+          // satellite: one dark line under all the borders, so the white borders show on any ground
+          if (MAP === MAP_SAT && !parent) {
+            if (!this.halo) {
+              this.halo = sv('path', { fill: 'none', stroke: 'rgba(0,0,0,.55)', 'stroke-width': 3.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
+              p.parentNode.insertBefore(this.halo, p);
+            }
+            this.haloD += r.d;
           }
-          this.haloD += r.d;
-        }
-        else { p.style.stroke = 'currentColor'; p.setAttribute('stroke-width', 0.8); }
+        } else { p.style.stroke = 'currentColor'; p.setAttribute('stroke-width', 0.8); }
         s.els.push(p);
         this.wire(s, p);
         s.bounds = r.bounds;
