@@ -267,7 +267,13 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .shake { animation: shake .36s; }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-7px); } 80% { transform: translateX(4px); } }
 
-/* satellite map: soft fades at the top and bottom */
-.geo .fade { position: absolute; left: 0; right: 0; pointer-events: none; display: none; }
-.geo .fade.top { top: 0; height: 110px; background: linear-gradient(rgba(248,241,240,.92), rgba(248,241,240,0)); }
-.geo .fade.bottom { bottom: 0; height: 120px; background: linear-gradient(rgba(248,241,240,0), rgba(248,241,240,.92)); }
+/* satellite map: no fog; the words sit on small backgrounds of their own */
+body.satmap #timer { background: rgba(248, 241, 240, .9); border-radius: 16px; }
+body.satmap #corner-r, body.satmap #back { background: rgba(248, 241, 240, .86); border-radius: 18px; }
+body.satmap .corner { color: var(--mute); }
+.geo.sat .tabs.bottom { left: 50%; right: auto; transform: translateX(-50%); background: rgba(248, 241, 240, .92); border-radius: 18px; padding: 2px 6px; }
+.geo.sat .tabs.bottom:empty { display: none; }
+.geo.sat .prompt { left: 50%; right: auto; transform: translateX(-50%); background: rgba(248, 241, 240, .92); border-radius: 18px; padding: 2px 18px 6px; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+.geo.sat .prompt:empty, .geo.sat .note:empty { display: none; }
+.geo.sat .note { left: 50%; right: auto; transform: translateX(-50%); background: rgba(248, 241, 240, .92); border-radius: 12px; padding: 1px 12px 3px; white-space: nowrap; }
+.geo.sat .answer { background: rgba(248, 241, 240, .92); border-radius: 14px; padding: 4px 14px 6px; }

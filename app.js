@@ -198,6 +198,7 @@
       this.back.classList.toggle('hidden', this.stack.length <= 1);
       this.help.classList.toggle('hidden', s instanceof Help);
       this.cog.classList.toggle('hidden', s instanceof Settings || s instanceof Profiles);
+      if (!(s instanceof GeoScreen)) document.body.classList.remove('satmap');
       this.help.classList.toggle('hidden', s instanceof Help || s instanceof Profiles);
       this.who.textContent = Store.current;
       this.who.style.display = s instanceof Profiles ? 'none' : '';
@@ -1490,8 +1491,9 @@
 
   const MAP_PLAIN = { land: '#EAD6D4', hot: '#DCB9BC', ctx: '#F1E7E5', edge: '#FFFFFF', ctxEdge: '#F8F1F0', right: '#C6E0CC', wrong: '#F0C0B6', ring: '#C9A7AB' };
   // the same colors, see-through, for the satellite map
-  const MAP_SAT = { land: 'rgba(244,230,228,.22)', hot: 'rgba(220,185,188,.56)', ctx: 'rgba(248,241,240,.6)', edge: '#FFFFFF', ctxEdge: 'rgba(255,255,255,.4)',
-    right: 'rgba(198,224,204,.72)', wrong: 'rgba(240,192,182,.72)', ring: '#C9A7AB' };
+  // satellite: no wash over the place you look at, a light dark dim everywhere else, white borders with a dark edge
+  const MAP_SAT = { land: 'rgba(0,0,0,0)', hot: 'rgba(255,255,255,.30)', ctx: 'rgba(20,14,16,.32)', edge: '#FFFFFF', ctxEdge: 'rgba(255,255,255,.30)',
+    right: 'rgba(76,175,110,.6)', wrong: 'rgba(214,69,45,.6)', ring: '#FFFFFF' };
   let MAP = MAP_PLAIN;
   // the USA view frames the lower 48; Alaska and Hawaii get their own small boxes
   const USA48 = [-125, 21, -66.8, 49.5];
@@ -1583,7 +1585,6 @@
       // the camera: drag to pan, pinch or wheel to zoom; maps are drawn inside it
       this.cam = sv('g', {}, this.svg);
       // on the satellite map the top and bottom edges fade to the page color, so names and words stay easy to read
-      this.fades = [el('div', 'fade top', this.root), el('div', 'fade bottom', this.root)];
       this.satGen = 0;
       this.z = 1; this.px = 0; this.py = 0; this.ratio = 1; this.scalers = [];
       this.ptrs = new Map(); this.gesture = null; this.pinch = null; this.justMoved = false;
@@ -1653,8 +1654,18 @@
       this.layer = sv('g', { class: 'layer' }, this.cam);
       const sat = !!Store.data.Satellite;
       MAP = sat ? MAP_SAT : MAP_PLAIN;
-      for (const f of this.fades) f.style.display = sat ? 'block' : 'none';
-      if (sat) this.loadSat(this.layer, this.proj, this.view);
+      // satellite: text sits on small backgrounds (see style.css) instead of fading the map
+      this.root.classList.toggle('sat', sat);
+      document.body.classList.toggle('satmap', sat);
+      this.halo = null; this.haloD = ''; this.underlay = null;
+      if (sat) {
+        // plain land underneath, so the map still reads while the pictures load (or with no internet)
+        const all = [];
+        Geo.countries.forEach(c => all.push(...c.rings));
+        const r = this.path(all);
+        if (r.d) this.underlay = sv('path', { d: r.d, fill: MAP_PLAIN.land, 'fill-rule': 'evenodd', 'pointer-events': 'none' }, this.layer);
+        this.loadSat(this.layer, this.proj, this.view);
+      }
       const ctx = [];
       const C = Geo.countries;
       if (this.lv === 0) {
@@ -1688,6 +1699,7 @@
         this.shape(this.spot(this.region, this.region, MAP.land), this.region.rings, MAP.edge);
         this.country.cities.filter(y => y.region === this.region.index).forEach(y => this.city(y));
       }
+      if (this.halo) this.halo.setAttribute('d', this.haloD);
       // city dots above the shapes
       for (const d of [...this.layer.querySelectorAll('.citydot')]) this.layer.appendChild(d);
       this.buildBar();
@@ -1710,7 +1722,7 @@
         const id = 'inset' + (++GeoScreen.clips);
         const cp = sv('clipPath', { id }, this.layer);
         sv('rect', { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 6 }, cp);
-        sv('rect', { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 6, fill: THEMES.geo.bg, stroke: MAP_PLAIN.ring, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, this.layer);
+        sv('rect', { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 6, fill: MAP === MAP_SAT ? '#2E3A44' : THEMES.geo.bg, stroke: MAP === MAP_SAT ? '#FFFFFF' : MAP_PLAIN.ring, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, this.layer);
         out[r.index] = { rect, proj: P, g: sv('g', { 'clip-path': 'url(#' + id + ')' }, this.layer) };
       }
       this.insets = out;
@@ -1726,9 +1738,9 @@
       const im = sv('image', { x: v.x, y: v.y, width: v.w, height: v.h, preserveAspectRatio: 'none', href: url, 'pointer-events': 'none' });
       im.style.opacity = 0;
       im.style.transition = 'opacity .45s ease';
-      layer.insertBefore(im, layer.firstChild);
+      layer.insertBefore(im, this.underlay && this.underlay.parentNode === layer ? this.underlay.nextSibling : layer.firstChild);
       void im.getBoundingClientRect();
-      im.style.opacity = 0.36;
+      im.style.opacity = 0.92;
     }
     spot(place, ref, fill) {
       const s = { place, ref, cont: -1, base: fill, els: [], bounds: null, center: null, isCity: false, testable: false, opens: false };
@@ -1774,7 +1786,15 @@
       const r = this.path(rings, proj);
       if (r.d) {
         const p = sv('path', { d: r.d, class: 'spot', 'fill-rule': 'evenodd', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, parent || this.layer);
-        if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', 1); }
+        if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', MAP === MAP_SAT ? 1.3 : 1); }
+        // satellite: one dark line under all the borders, so the white borders show on any ground
+        if (MAP === MAP_SAT && stroke && !parent) {
+          if (!this.halo) {
+            this.halo = sv('path', { fill: 'none', stroke: 'rgba(0,0,0,.55)', 'stroke-width': 3.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
+            p.parentNode.insertBefore(this.halo, p);
+          }
+          this.haloD += r.d;
+        }
         else { p.style.stroke = 'currentColor'; p.setAttribute('stroke-width', 0.8); }
         s.els.push(p);
         this.wire(s, p);
@@ -1799,7 +1819,10 @@
     city(y, proj) {
       const c = (proj || this.proj).p(y.lon, y.lat), v = this.view;
       if (c[0] < v.x || c[0] > v.x + v.w || c[1] < v.y || c[1] > v.y + v.h) return;
-      const s = this.spot(y, y, 'var(--ink)');
+      const sat = MAP === MAP_SAT;
+      // satellite: white dots with a dark ring show on any ground
+      const s = this.spot(y, y, sat ? '#FFFFFF' : 'var(--ink)');
+      const edge = sat ? { stroke: 'rgba(0,0,0,.75)', 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke' } : {};
       s.isCity = true; s.testable = true; s.center = c; s.bounds = { x0: c[0], y0: c[1], x1: c[0], y1: c[1] };
       // capitals (of the country or of a region) get a ring around the dot
       const g = sv('g', { class: 'citydot', 'pointer-events': 'none' }, this.layer);
@@ -1807,8 +1830,8 @@
         const ring = this.dot(sv('circle', { cx: c[0], cy: c[1], r: 5.2, fill: 'none', 'stroke-width': 1.6, 'data-ring': 1, 'vector-effect': 'non-scaling-stroke' }, g), 5.2);
         ring.style.stroke = 'currentColor';
         s.els.push(ring);
-        s.els.push(this.dot(sv('circle', { cx: c[0], cy: c[1], r: 2.6, class: 'spot' }, g), 2.6));
-      } else s.els.push(this.dot(sv('circle', { cx: c[0], cy: c[1], r: 3.6, class: 'spot' }, g), 3.6));
+        s.els.push(this.dot(sv('circle', Object.assign({ cx: c[0], cy: c[1], r: 2.6, class: 'spot' }, edge), g), 2.6));
+      } else s.els.push(this.dot(sv('circle', Object.assign({ cx: c[0], cy: c[1], r: 3.6, class: 'spot' }, edge), g), 3.6));
       const hit = this.dot(sv('circle', { cx: c[0], cy: c[1], r: coarse ? 14 : 9, fill: 'transparent', class: 'citydot' }, this.layer), coarse ? 14 : 9);
       this.wire(s, hit);
       this.setFill(s, s.base);
