@@ -1,0 +1,74 @@
+# π
+
+## Explore
+Step through the first million digits of PI.
+The choices at the top set how far each step goes: 1 digit, a group of 5, a group of 10, or a page of 100 (10 rows of 10).
+Tap the right side or swipe left: next. Tap the left side or swipe right: back. On a computer, the arrow keys, Space and the mouse wheel work too.
+The small number at the bottom is the decimal place of the first digit on screen. Tap it, type a place, and tap Go to jump there.
+
+## Test
+Type the digits that come after 3 for as long as you can, on the keypad.
+The timer starts on your first digit. Your first wrong digit ends the run, and the right digit shows under it in green.
+Score = digits correct. If two scores tie, the faster time ranks higher. The top 10 are kept.
+↵ on the keypad: go again.
+
+## Levels
+Level 1 is the first 10 decimals, level 2 the first 20, and so on.
+Each level first shows only its 10 new digits. Tap ↵, or just start typing, then type every digit from the start.
+Get them all right to pass and unlock the next level. The timer turns green when you pass and red when you miss.
+↵ after a level: back to the level tiles if you passed, otherwise try again.
+
+# ♠
+
+## Test
+Before you start, tap the timer to pick a memorize time (0:30, 1:00, 2:00, 5:00 or 10:00). Tap ▶ to start.
+A shuffled deck appears one card at a time. Tap the right side or swipe left: next card. Tap the left side or swipe right: look back.
+When the time runs out you go to the test. Tap the timer to go to the test early.
+Tap the cards in the order you saw them. Tap ✓ to finish.
+Score = cards correct in a row from the first card. A separate top 10 is kept for each memorize time.
+The results show the real order. A card with a red background was missed, and your pick is shown under it. Tap the results to go again.
+
+## Levels
+Each tile shows the number of cards and the time you get to memorize them.
+Recall every card in the right order to pass and unlock the next level. The test ends on its own after your last pick.
+Tap the results after a level: back to the level tiles if you passed, otherwise try again.
+
+# #
+
+## Explore
+Like π explore, but with 10,000 random digits, new every time you open it.
+
+## Test
+Works like the ♠ test. Tap the timer to pick a memorize time, then tap ▶.
+Random digits appear. Use 1 / 5 / 10 / page at the bottom to see one digit, a group, or a page of 100 at a time. Tap or swipe to move.
+When the time runs out, or when you tap the timer, type the digits back on the keypad. ⌫ undoes. ↵ finishes.
+Score = digits correct in a row from the first digit. A separate top 10 is kept for each memorize time.
+
+## Levels
+Level n is n random digits, with one minute to memorize them. There are 100 levels.
+Type all of them back in order to pass and unlock the next level.
+
+# 🌐
+
+## Map
+Tap a continent once to see its name, and again to zoom in and see its countries. A country zooms into its regions, and a region shows its biggest cities.
+‹ zooms back out one step.
+A small circle marks a place too small to see. Tap the circle.
+A ringed dot is a capital (of the country or of the region).
+
+## Tests
+Every map except the world has a test at the bottom:
+a continent tests its countries. A country tests its regions or its biggest cities (pick regions or cities first). A region tests its cities.
+click: a name appears at the bottom. Tap that place on the map. Right on the first try turns it green and scores. After a wrong tap, the place turns red when you find it. Three wrong taps show it and move on.
+type: one place is lit up. Type its name and tap Go. Accents and capitals don't matter. A wrong or blank answer shows the right name in green. Tap Go again to go on.
+Only places you can see on the map are tested, so far-away islands of a country are left out.
+At the end you see your score and time. If you didn't beat your best, your best shows under it. Tap the score to do the same test again. ‹ goes back to the map.
+Map data: Natural Earth (public domain).
+
+# Settings
+The cog next to ? opens settings.
+reset: choose π, ♠, #, 🌐 or all, then tap sure? to clear the scores, best times and unlocked levels for that side.
+
+# On this phone
+Scores are kept on this phone only, separate from the computer.
+Everything works offline once the app has opened once.

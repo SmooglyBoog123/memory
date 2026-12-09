@@ -1,0 +1,1699 @@
+// Memory - web version (works offline once added to the iPhone home screen).
+// Same four sides as the Windows app: PI, cards, numbers, geography.
+'use strict';
+(function () {
+
+  // ================================================================ helpers
+  const $ = s => document.querySelector(s);
+  function el(tag, cls, parent, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const canHover = matchMedia('(hover: hover)').matches;
+  const FONT = '"Segoe UI Variable Display", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", sans-serif';
+  const clock = s => { s = Math.max(0, Math.floor(s + 1e-6)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const time = s => { const t = Math.floor(Math.max(0, s) * 10 + 1e-6); return Math.floor(t / 600) + ':' + String(Math.floor(t / 10) % 60).padStart(2, '0') + '.' + (t % 10); };
+  const secsNow = () => performance.now() / 1000;
+  const stamp = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const fmt = n => n.toLocaleString('en-US');
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  const measure = document.createElement('canvas').getContext('2d');
+  function textWidth(s, size) { measure.font = '600 ' + size + 'px ' + FONT; return measure.measureText(s).width; }
+  const easeInOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  function tween(ms, fn, done) {
+    const t0 = performance.now();
+    const step = t => {
+      const p = Math.min(1, (t - t0) / ms);
+      fn(easeInOut(p));
+      if (p < 1) requestAnimationFrame(step); else if (done) done();
+    };
+    requestAnimationFrame(step);
+  }
+  function mix(a, b, f) {
+    const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16));
+    return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * f).toString(16).padStart(2, '0')).join('');
+  }
+  // tap left part / swipe right = back, tap right part / swipe left = next
+  function swipeTap(target, next, prev) {
+    let x0 = null, y0 = 0;
+    target.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+    target.addEventListener('pointerup', e => {
+      if (x0 == null) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { if (dx < 0) next(); else prev(); }
+      else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+        const r = target.getBoundingClientRect();
+        if (e.clientX - r.left > r.width / 3) next(); else prev();
+      }
+    });
+  }
+
+  // ================================================================ look
+  // Four moods: PI cool paper with indigo, numbers mint with green, cards warm ivory with brown,
+  // geography rose with crimson. Menus use bg; the home screen uses the deeper home color.
+  const THEMES = {
+    pi:    { bg: '#F2F4F8', ink: '#131A2B', para: '#474F66', mute: '#858EA3', faint: '#D2D8E3', glyph: '#C9D0EC', tile: '#E5E9F1', tilehot: '#DAE0EB', accent: '#3F51C7', accenthot: '#2F3FA6', home: '#E8EDF6' },
+    cards: { bg: '#F6F3ED', ink: '#1D1A16', para: '#4F4A42', mute: '#938B7F', faint: '#DCD6CA', glyph: '#E3CDB0', tile: '#EBE7DE', tilehot: '#E1DCD0', accent: '#8A5A24', accenthot: '#6E4619', home: '#F4EBDD' },
+    num:   { bg: '#F1F6F2', ink: '#13201A', para: '#45554B', mute: '#7D9085', faint: '#CDDAD1', glyph: '#BFDCC9', tile: '#E2ECE5', tilehot: '#D6E3DA', accent: '#2E7D52', accenthot: '#22603E', home: '#DDEDE2' },
+    geo:   { bg: '#F8F1F0', ink: '#26171A', para: '#56464A', mute: '#9A8588', faint: '#E5D3D3', glyph: '#EBC3C9', tile: '#F0E3E2', tilehot: '#E8D6D5', accent: '#A8324A', accenthot: '#8A2539', home: '#F4DEDE' },
+    plain: { bg: '#F4F4F3', ink: '#17181B', para: '#4A4B50', mute: '#8C8D92', faint: '#D7D8DA', glyph: '#D5D6DA', tile: '#E9EAEB', tilehot: '#DFE0E3', accent: '#5A5F6E', accenthot: '#3C404C', home: '#F4F4F3' }
+  };
+  const SIDES = ['pi', 'cards', 'num', 'geo'];          // home order: top left, top right, bottom left, bottom right
+  const OK = '#2E8F59', ERR = '#D2452D';
+
+  function themeVars(node, name) { const t = THEMES[name]; for (const k in t) node.style.setProperty('--' + k, t[k]); }
+  function setPage(color, instant) {
+    if (instant) document.body.classList.add('instant');
+    document.body.style.setProperty('--page', color);
+    if (instant) { void document.body.offsetWidth; document.body.classList.remove('instant'); }
+    const m = $('meta[name=theme-color]');
+    if (m) m.content = color;
+  }
+
+  // The sign of each side. The globe is drawn, so phones don't swap in a colour emoji.
+  function globe(size) {
+    const s = sv('svg', { viewBox: '0 0 100 100', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 8 });
+    sv('circle', { cx: 50, cy: 50, r: 44 }, s);
+    sv('ellipse', { cx: 50, cy: 50, rx: 19, ry: 44 }, s);
+    sv('path', { d: 'M6 50h88M13 28h74M13 72h74' }, s);
+    return s;
+  }
+  const SIGNS = ['π', '♠︎', '#', null];
+  function sign(i, size) {
+    if (i === 3) { const w = el('span'); w.appendChild(globe(size * 0.72)); w.style.display = 'flex'; w.style.alignItems = 'center'; return w; }
+    const s = el('span', null, null, SIGNS[i]);
+    return s;
+  }
+
+  // ================================================================ saved data (this phone only)
+  const KEY = 'memory.scores';
+  const Store = {
+    data: null,
+    load() {
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; }
+      this.data = this.fix(d || {});
+    },
+    fix(d) {
+      const def = { PiTest: [], PiUnlocked: 1, PiBest: {}, CardTest: {}, CardUnlocked: 1, CardBest: {}, PiPos: 0, PiStep: 1, CardSecs: 60,
+        NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {} };
+      for (const k in def) if (d[k] == null) d[k] = def[k];
+      if ([1, 5, 10, 100].indexOf(d.PiStep) < 0) d.PiStep = 1;
+      if ([1, 5, 10, 100].indexOf(d.NumStep) < 0) d.NumStep = 1;
+      return d;
+    },
+    save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { } },
+    add(list, s) {
+      list.push(s);
+      list.sort((a, b) => a.N !== b.N ? b.N - a.N : a.Secs - b.Secs);
+      if (list.length > 10) list.length = 10;
+      return list.indexOf(s);
+    },
+    best(d, level, secs) { const k = String(level); if (d[k] == null || secs < d[k]) d[k] = secs; },
+    getBest(d, level) { const v = d[String(level)]; return v == null ? null : v; },
+    reset(pi, cards, num, geo) {
+      try { localStorage.setItem(KEY + '.bak', JSON.stringify(this.data)); } catch (e) { }
+      const d = this.data;
+      if (pi) { d.PiTest = []; d.PiUnlocked = 1; d.PiBest = {}; d.PiPos = 0; }
+      if (cards) { d.CardTest = {}; d.CardUnlocked = 1; d.CardBest = {}; }
+      if (num) { d.NumTest = {}; d.NumUnlocked = 1; d.NumBest = {}; }
+      if (geo) d.GeoBest = {};
+      this.save();
+    }
+  };
+
+  // ================================================================ the shell: corners, timer, keypad, screen stack
+  const Shell = {
+    stack: [],
+    host: $('#host'), timer: $('#timer'), back: $('#back'), cog: $('#cog'), help: $('#help'), keypad: $('#keypad'),
+    get current() { return this.stack[this.stack.length - 1]; },
+    go(s) { this.stack.push(s); this.show(s, true); },
+    replace(s) { const o = this.stack.pop(); if (o) o.closed(); this.go(s); },
+    backOne() {
+      const c = this.current;
+      if (c && c.onBack()) return;
+      if (this.stack.length <= 1) return;
+      this.stack.pop().closed();
+      this.show(this.current, false);
+    },
+    show(s, first) {
+      this.host.innerHTML = '';
+      this.host.appendChild(s.root);
+      themeVars(document.body, s.theme);
+      if (!(s instanceof Home)) setPage(THEMES[s.theme].bg);
+      this.back.classList.toggle('hidden', this.stack.length <= 1);
+      this.help.classList.toggle('hidden', s instanceof Help);
+      this.cog.classList.toggle('hidden', s instanceof Settings);
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      s.enter(first);
+      this.applyTimer(s);
+      this.refreshKeypad();
+      if (first && s.slide) {
+        const r = s.root;
+        r.style.transition = 'none';
+        r.style.transform = 'translate(' + s.slide[0] * 70 + 'px,' + s.slide[1] * 50 + 'px)';
+        r.style.opacity = 0;
+        void r.offsetWidth;
+        r.style.transition = 'transform .36s cubic-bezier(.2,.7,.3,1), opacity .36s ease-out';
+        r.style.transform = '';
+        r.style.opacity = 1;
+      }
+    },
+    applyTimer(s) {
+      this.timer.textContent = s.timerText;
+      this.timer.style.display = s.timerText ? '' : 'none';
+      this.timer.style.color = s.timerColor || 'var(--mute)';
+      this.timer.classList.toggle('click', !!s.timerClick);
+    },
+    refreshKeypad() {
+      const s = this.current;
+      const on = coarse && s && s.wantsKeypad();
+      this.keypad.classList.toggle('on', on);
+      document.documentElement.style.setProperty('--kb', on ? this.keypad.offsetHeight + 'px' : '0px');
+    },
+    toggleHelp() {
+      const c = this.current;
+      if (c instanceof Help) this.backOne();
+      else if (c instanceof Settings) this.replace(new Help(c.theme));
+      else this.go(new Help(c ? c.theme : 'plain'));
+    },
+    toggleSettings() {
+      const c = this.current;
+      if (c instanceof Settings) this.backOne();
+      else if (c instanceof Help) this.replace(new Settings(c.theme));
+      else this.go(new Settings(c ? c.theme : 'plain'));
+    }
+  };
+
+  class Screen {
+    constructor(theme) {
+      this.theme = theme;
+      this.root = el('div', 'screen');
+      this.timerText = ''; this.timerColor = null; this.timerClick = null; this.slide = null;
+    }
+    get t() { return THEMES[this.theme]; }
+    enter(first) { }
+    closed() { }
+    key(k) { return false; }        // return true when handled
+    onBack() { return false; }      // return true when the screen handled the back arrow itself
+    wantsKeypad() { return false; }
+    setTimer(text, color) {
+      this.timerText = text; this.timerColor = color;
+      if (Shell.current === this) Shell.applyTimer(this);
+    }
+  }
+
+  // ================================================================ shared pieces
+  function word(text, parent, act, own) {
+    const w = el('div', 'word' + (act ? '' : ' off'), parent, text);
+    if (own) themeVars(w, own);
+    if (act) w.addEventListener('click', e => { e.stopPropagation(); act(); });
+    return w;
+  }
+
+  // Current item big in the center; earlier items shrink and fade to the left.
+  class Strip {
+    constructor(parent) {
+      this.el = el('div', 'strip', parent);
+      this.sub = el('div', 'sub', this.el);
+      this.blocks = new Map(); this.get = null; this.cur = 0; this.last = -1; this.max = 210; this.back = 16;
+      new ResizeObserver(() => { if (this.get) this.layout(false); }).observe(this.el);
+    }
+    show(get, cur, anim) { this.get = get; this.cur = cur; this.layout(anim); this.last = cur; }
+    clear() { for (const b of this.blocks.values()) b.remove(); this.blocks.clear(); this.get = null; this.last = -1; this.sub.textContent = ''; }
+    layout(anim) {
+      const w = this.el.clientWidth, h = this.el.clientHeight;
+      if (!w || !h || !this.get) return;
+      let S = Math.max(40, Math.min(this.max, h * 0.55));
+      const cx = w / 2, cy = h / 2;
+      const first = this.get(this.cur);
+      if (first) { const fw = textWidth(first.text, S); if (fw > w * 0.8) S = Math.max(30, S * w * 0.8 / fw); }
+      let left = 0;
+      const keep = new Set();
+      for (let d = 0; d <= this.back; d++) {
+        const idx = this.cur - d;
+        if (idx < 0) break;
+        const it = this.get(idx);
+        if (!it) break;
+        const size = d === 0 ? S : S * 0.40 * Math.pow(0.88, d - 1);
+        const op = d === 0 ? 1 : 0.45 * Math.pow(0.80, d - 1);
+        const tw = textWidth(it.text, size);
+        const x = d === 0 ? cx - tw / 2 : left - (d === 1 ? S * 0.14 : size * 0.30) - tw;
+        const y = cy - size * 0.56;
+        left = x;
+        if (x + tw < -20) break;
+        let b = this.blocks.get(idx);
+        if (!b) {
+          b = el('span', 'noanim', this.el);
+          this.blocks.set(idx, b);
+          if (anim) { place(b, idx > this.last ? x + S * 0.5 : x - size, y, size, 0); void b.offsetWidth; }
+        }
+        b.textContent = it.text;
+        b.style.color = it.color;
+        b.style.textDecoration = it.bad ? 'line-through' : '';
+        b.classList.toggle('noanim', !anim);
+        place(b, x, y, size, op);
+        keep.add(idx);
+        if (d === 0) {
+          const ss = S * 0.3;
+          this.sub.style.fontSize = ss + 'px';
+          this.sub.style.left = (cx - textWidth(this.sub.textContent, ss) / 2) + 'px';
+          this.sub.style.top = (cy + S * 0.42) + 'px';
+        }
+      }
+      for (const [k, b] of this.blocks) {
+        if (keep.has(k)) continue;
+        this.blocks.delete(k);
+        if (anim) {
+          b.classList.remove('noanim');
+          if (k > this.cur) b.style.left = (parseFloat(b.style.left) + S * 0.5) + 'px';
+          b.style.opacity = 0;
+          setTimeout(() => b.remove(), 200);
+        } else b.remove();
+      }
+    }
+  }
+  function place(b, x, y, size, op) { b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.fontSize = size + 'px'; b.style.opacity = op; }
+
+  class ScoreList {
+    constructor(parent) { this.el = el('div', 'scores', parent); }
+    show(list, hi, extra) {
+      this.el.innerHTML = '';
+      list.forEach((s, i) => this.row(i + 1, s, i === hi));
+      if (extra) { el('div', 'sgap', this.el); this.row('', extra, true); }
+    }
+    row(rank, s, hi) {
+      const r = el('div', 'srow' + (hi ? ' hi' : ''), this.el);
+      el('span', 'rk', r, rank); el('span', 'n', r, s.N); el('span', 't', r, time(s.Secs));
+    }
+    set visible(v) { this.el.style.display = v ? '' : 'none'; }
+  }
+
+  // ================================================================ home: four corners at a slanted cross
+  const U = [1, -0.07], V = [0.216, 1];
+  const SX = [-1, 1, -1, 1], SY = [-1, -1, 1, 1];
+  function solve(dx, dy) {
+    const det = U[0] * V[1] - U[1] * V[0];
+    return [(dx * V[1] - dy * V[0]) / det, (U[0] * dy - U[1] * dx) / det];
+  }
+
+  class Home extends Screen {
+    constructor() {
+      super('plain');
+      this.root.classList.add('home');
+      this.svg = sv('svg', { class: 'quad' }, this.root);
+      this.polys = SIDES.map(() => sv('polygon', {}, this.svg));
+      this.cx = 0.5; this.cy = 0.5; this.lit = -1; this.lift = 0; this.open = -1; this.busy = false; this.hot = -1;
+      this.glyphs = SIDES.map((sd, i) => {
+        const g = el('div', 'hglyph', this.root);
+        themeVars(g, sd);
+        g.style.color = 'var(--ink)';
+        g.appendChild(sign(i, 120));
+        return g;
+      });
+      new ResizeObserver(() => { this.draw(); this.placeGlyphs(); }).observe(this.root);
+      this.root.addEventListener('pointermove', e => { if (canHover) this.setHot(this.busy ? -1 : this.cornerAt(e)); });
+      this.root.addEventListener('pointerleave', () => this.setHot(-1));
+      this.root.addEventListener('click', e => this.openCorner(this.cornerAt(e)));
+    }
+    size() { return [this.root.clientWidth || 1, this.root.clientHeight || 1]; }
+    cornerAt(e) {
+      const r = this.root.getBoundingClientRect(), [w, h] = this.size();
+      const ab = solve(e.clientX - r.left - this.cx * w, e.clientY - r.top - this.cy * h);
+      return (ab[0] < 0 ? 0 : 1) + (ab[1] < 0 ? 0 : 2);
+    }
+    full(q) {
+      const [w, h] = this.size();
+      const dir = [-(SX[q] * U[0] + SY[q] * V[0]), -(SX[q] * U[1] + SY[q] * V[1])];
+      for (let m = 0; m < 20; m += 0.02) {
+        const c = [w / 2 + dir[0] * m * (w + h), h / 2 + dir[1] * m * (w + h)];
+        let all = true;
+        for (const p of [[0, 0], [w, 0], [0, h], [w, h]]) {
+          const ab = solve(p[0] - c[0], p[1] - c[1]);
+          if (ab[0] * SX[q] < 20 || ab[1] * SY[q] < 20) { all = false; break; }
+        }
+        if (all) return [c[0] / w, c[1] / h];
+      }
+      return [0.5, 0.5];
+    }
+    draw() {
+      const [w, h] = this.size();
+      const c = [this.cx * w, this.cy * h], L = 8 * (w + h);
+      this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      for (let q = 0; q < 4; q++) {
+        const u = [U[0] * SX[q] * L, U[1] * SX[q] * L], v = [V[0] * SY[q] * L, V[1] * SY[q] * L];
+        const pts = [c, [c[0] + u[0], c[1] + u[1]], [c[0] + u[0] + v[0], c[1] + u[1] + v[1]], [c[0] + v[0], c[1] + v[1]]];
+        this.polys[q].setAttribute('points', pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
+        const th = THEMES[SIDES[q]];
+        this.polys[q].setAttribute('fill', q === this.lit && this.lift > 0 ? mix(th.home, th.bg, this.lift) : th.home);
+      }
+    }
+    placeGlyphs() {
+      const [w, h] = this.size();
+      const small = w < 640;
+      for (let q = 0; q < 4; q++) {
+        const g = this.glyphs[q];
+        const x = w / 2 + SX[q] * Math.min(230, w * (small ? 0.25 : 0.18)), y = h / 2 + SY[q] * Math.min(170, h * (small ? 0.24 : 0.22));
+        g.style.left = (x - g.offsetWidth / 2) + 'px';
+        g.style.top = (y - g.offsetHeight / 2 - 8) + 'px';
+      }
+    }
+    setHot(q) {
+      if (q === this.hot) return;
+      if (this.hot >= 0) this.glyphs[this.hot].style.color = 'var(--ink)';
+      this.hot = q;
+      if (q >= 0) this.glyphs[q].style.color = 'var(--accent)';
+    }
+    openCorner(q) {
+      if (this.busy || q < 0) return;
+      this.open = q; this.busy = true;
+      this.setHot(-1);
+      const to = this.full(q), from = [this.cx, this.cy];
+      this.glyphs.forEach((g, i) => { g.style.transition = 'color .15s, opacity ' + (i === q ? '.32s' : '.16s'); g.style.opacity = 0; });
+      tween(420, p => { this.cx = from[0] + (to[0] - from[0]) * p; this.cy = from[1] + (to[1] - from[1]) * p; this.draw(); }, () => {
+        this.busy = false;
+        if (Shell.current !== this) return;
+        setPage(THEMES[SIDES[q]].home, true);
+        const m = q === 0 ? Menus.pi() : q === 1 ? Menus.cards() : q === 2 ? Menus.num() : new GeoScreen();
+        m.slide = [SX[q], SY[q]];
+        Shell.go(m);
+      });
+    }
+    enter(first) {
+      if (first || this.open < 0) { this.draw(); return; }
+      this.lit = this.open; this.open = -1;
+      const from = [this.cx, this.cy];
+      this.glyphs.forEach(g => { g.style.transition = 'color .15s, opacity .42s'; g.style.opacity = 1; });
+      tween(420, p => { this.cx = from[0] + (0.5 - from[0]) * p; this.cy = from[1] + (0.5 - from[1]) * p; this.lift = 1 - p; this.draw(); });
+    }
+    key(k) {
+      if (k >= '1' && k <= '4') { this.openCorner(+k - 1); return true; }
+      return this.busy;
+    }
+  }
+
+  // ================================================================ menus, help, settings
+  class Menu extends Screen {
+    constructor(theme, signIndex, labels, acts) {
+      super(theme);
+      this.acts = acts;
+      const c = el('div', 'center', this.root);
+      const g = el('div', 'mglyph', c);
+      g.appendChild(sign(signIndex, 96));
+      const row = el('div', 'row', c);
+      labels.forEach((l, i) => word(l, row, () => acts[i]()));
+    }
+    key(k) {
+      const i = +k - 1;
+      if (k >= '1' && k <= '9' && i < this.acts.length) { this.acts[i](); return true; }
+      return false;
+    }
+  }
+
+  const Menus = {
+    pi() { return new Menu('pi', 0, ['explore', 'test', 'levels'], [() => Shell.go(Menus.piExplore()), () => Shell.go(new PiTest()), () => Shell.go(Menus.piLevels())]); },
+    cards() { return new Menu('cards', 1, ['test', 'levels'], [() => Shell.go(new CardRun(0)), () => Shell.go(Menus.cardLevels())]); },
+    num() { return new Menu('num', 2, ['explore', 'test', 'levels'], [() => Shell.go(Menus.numExplore()), () => Shell.go(new NumRun(0)), () => Shell.go(Menus.numLevels())]); },
+    piExplore() {
+      const d = Store.data;
+      return new DigitExplore('pi', { text: '3', color: 'var(--ink)' }, Data.pi, () => d.PiPos, v => { d.PiPos = v; }, () => d.PiStep, v => { d.PiStep = v; });
+    },
+    numExplore() {
+      const d = Store.data;
+      return new DigitExplore('num', null, randomDigits(10000), () => 1, () => { }, () => d.NumStep, v => { d.NumStep = v; });
+    },
+    piLevels() {
+      const d = Store.data;
+      return new LevelGrid('pi', () => Math.min(Math.floor(Data.pi.length / 10), Math.max(30, (Math.floor(d.PiUnlocked / 10) + 2) * 10)),
+        () => d.PiUnlocked, null, n => Store.getBest(d.PiBest, n), n => Shell.go(new PiLevelRun(n)));
+    },
+    cardLevels() {
+      const d = Store.data;
+      return new LevelGrid('cards', () => Deck.levels.length, () => d.CardUnlocked,
+        n => Deck.levels[n - 1][0] + '  ·  ' + clock(Deck.levels[n - 1][1]), n => Store.getBest(d.CardBest, n), n => Shell.go(new CardRun(n)));
+    },
+    numLevels() {
+      const d = Store.data;
+      return new LevelGrid('num', () => NumRun.levelCount, () => d.NumUnlocked, null, n => Store.getBest(d.NumBest, n), n => Shell.go(new NumRun(n)));
+    }
+  };
+
+  class Help extends Screen {
+    constructor(theme) {
+      super(theme);
+      const box = el('div', 'helptext', this.root);
+      const inner = el('div', 'in', box);
+      const signs = ['π', '♠', '#', '🌐'];
+      for (const raw of (Data.help || '').split(/\r?\n/)) {
+        const line = raw.trimEnd();
+        if (!line) continue;
+        if (line.startsWith('## ')) el('h2', null, inner, line.slice(3));
+        else if (line.startsWith('# ')) {
+          const h = line.slice(2), i = signs.indexOf(h);
+          const e = el('h1', null, inner);
+          if (i >= 0) { e.appendChild(sign(i, 40)); e.style.color = THEMES[SIDES[i]].accent; }
+          else e.textContent = h;
+        } else el('p', null, inner, line);
+      }
+    }
+  }
+
+  // Settings: reset progress for one side or all of it. Two taps so nothing is lost by accident.
+  class Settings extends Screen {
+    constructor(theme) {
+      super(theme);
+      const c = el('div', 'center', this.root);
+      const g = el('div', 'mglyph', c);
+      g.innerHTML = $('#cog').innerHTML;
+      g.firstElementChild.setAttribute('width', 84); g.firstElementChild.setAttribute('height', 84);
+      g.style.marginBottom = '40px';
+      this.row = el('div', 'row', c);
+      this.stage = 0; this.armed = -1; this.timerId = 0;
+      this.to(0);
+    }
+    to(s) { this.stage = s; if (s < 2) this.armed = -1; this.build(); }
+    arm(k) { this.armed = k; this.stage = 2; this.build(); }
+    build() {
+      const row = this.row;
+      row.innerHTML = '';
+      if (this.stage === 0) { word('reset', row, () => this.to(1)); return; }
+      if (this.stage === 3) { const w = word('done', row, null); w.style.color = OK; return; }
+      for (let i = 0; i < 5; i++) {
+        if (this.stage === 2 && i === this.armed) {
+          const w = word('sure?', row, () => this.confirm());
+          w.style.color = ERR;
+          continue;
+        }
+        const w = word(i < 4 ? '' : 'all', row, () => this.arm(i), i < 4 ? SIDES[i] : null);
+        if (i < 4) { w.appendChild(sign(i, 34)); w.style.fontWeight = 500; w.style.display = 'flex'; w.style.alignItems = 'center'; }
+        if (this.stage === 2) w.style.color = 'var(--faint)';
+      }
+    }
+    confirm() {
+      if (this.stage !== 2) return;
+      const a = this.armed, all = a === 4;
+      Store.reset(all || a === 0, all || a === 1, all || a === 2, all || a === 3);
+      this.to(3);
+      this.timerId = setTimeout(() => this.to(0), 1100);
+    }
+    closed() { clearTimeout(this.timerId); }
+    key(k) {
+      if (k === 'Escape' && (this.stage === 1 || this.stage === 2)) { this.to(this.stage - 1); return true; }
+      if (this.stage === 0 && (k === '1' || k === 'Enter' || k === ' ')) { this.to(1); return true; }
+      if ((this.stage === 1 || this.stage === 2) && k >= '1' && k <= '5') { this.arm(+k - 1); return true; }
+      if (this.stage === 2 && k === 'Enter') { this.confirm(); return true; }
+      return false;
+    }
+  }
+
+  // ================================================================ digits
+  function randomDigits(n) {
+    const a = new Array(n);
+    for (let i = 0; i < n; i++) a[i] = String.fromCharCode(48 + Math.floor(Math.random() * 10));
+    return a.join('');
+  }
+
+  // Digits one at a time, in groups of 5 or 10, or a page of 100, with the 1 / 5 / 10 / page choice.
+  // place = position of the first digit on screen, from 1 (0 = the lead item, PI's 3).
+  class DigitBrowser {
+    constructor(parent, lead, tabsWhere) {
+      this.lead = lead; this.src = ''; this.len = 0; this.place = 0; this.step = 1;
+      this.view = el('div', 'screen', parent);
+      this.strip = new Strip(this.view);
+      this.page = el('div', 'page', this.view);
+      this.rows = el('div', 'rows', this.page);
+      this.tabs = el('div', 'tabs ' + tabsWhere, parent);
+      this.tabEls = [1, 5, 10, 100].map((s, i) => {
+        const t = el('div', 'tab', this.tabs, ['1', '5', '10', 'page'][i]);
+        t.addEventListener('click', e => { e.stopPropagation(); this.setStep(s); });
+        return t;
+      });
+      this.moved = null; this.stepChanged = null;
+      new ResizeObserver(() => { if (this.paged && this.len) this.buildPage(0); }).observe(this.page);
+    }
+    get paged() { return this.step === 100; }
+    get minUnit() { return this.paged ? 0 : this.lead ? 0 : 1; }
+    get maxUnit() { return this.paged ? Math.max(0, Math.floor((this.len - 1) / 100)) : Math.ceil(this.len / this.step); }
+    unitOf(p) {
+      if (this.paged) return Math.floor(Math.max(0, p - 1) / 100);
+      if (p <= 0) return this.lead ? 0 : 1;
+      return Math.floor((p - 1) / this.step) + 1;
+    }
+    placeOf(u) { return this.paged ? u * 100 + 1 : u <= 0 ? 0 : (u - 1) * this.step + 1; }
+    get unit() { return this.unitOf(this.place); }
+    get lastShown() {
+      if (!this.len) return 0;
+      if (this.paged) return Math.min(this.len, this.place + 99);
+      return this.place <= 0 ? 0 : Math.min(this.len, this.place + this.step - 1);
+    }
+    item(u) {
+      if (u === 0) return this.lead;
+      const from = (u - 1) * this.step;
+      if (u < 0 || from >= this.len) return null;
+      return { text: this.src.substr(from, Math.min(this.step, this.len - from)), color: 'var(--ink)' };
+    }
+    load(digits, count, place, step) {
+      this.src = digits || ''; this.len = Math.min(count, this.src.length);
+      this.step = [1, 5, 10, 100].indexOf(step) >= 0 ? step : 1;
+      this.place = this.placeOf(this.unitOf(Math.max(0, Math.min(this.len, place))));
+      this.strip.clear();
+      this.paintTabs();
+      this.show(0, false);
+    }
+    clear() { this.strip.clear(); this.rows.innerHTML = ''; this.src = ''; this.len = 0; }
+    show(dir, anim) {
+      this.strip.el.style.visibility = this.paged ? 'hidden' : '';
+      this.page.style.visibility = this.paged ? '' : 'hidden';
+      if (!this.len) return;
+      if (this.paged) this.buildPage(anim ? dir : 0);
+      else this.strip.show(u => this.item(u), this.unitOf(this.place), anim);
+      if (this.moved) this.moved();
+    }
+    buildPage(dir) {
+      const from = this.unitOf(this.place) * 100, rows = this.rows;
+      rows.innerHTML = '';
+      const w = this.page.clientWidth || 300, h = this.page.clientHeight || 500;
+      const size = Math.max(14, Math.min(42, w / 13.6, h / 14.5));
+      rows.style.fontSize = size + 'px';
+      for (let r = 0; r < 10 && from + r * 10 < this.len; r++) {
+        const row = el('div', 'r' + (r === 5 ? ' gap' : ''), rows);
+        for (let c = 0; c < 10; c++) {
+          const i = from + r * 10 + c;
+          el('div', 'd' + (c === 5 ? ' g' : ''), row, i < this.len ? this.src[i] : '');
+        }
+      }
+      if (dir) {
+        rows.style.transition = 'none';
+        rows.style.transform = 'translateX(' + (dir > 0 ? 30 : -30) + 'px)';
+        rows.style.opacity = 0.15;
+        void rows.offsetWidth;
+        rows.style.transition = '';
+        rows.style.transform = ''; rows.style.opacity = 1;
+      }
+    }
+    toUnit(u) {
+      u = Math.max(this.minUnit, Math.min(this.maxUnit, u));
+      const was = this.unitOf(this.place);
+      if (u === was && this.placeOf(u) === this.place) return;
+      this.place = this.placeOf(u);
+      this.show(u - was, Math.abs(u - was) <= 3);
+    }
+    next() { this.toUnit(this.unit + 1); }
+    prev() { this.toUnit(this.unit - 1); }
+    jumpTo(p) { this.toUnit(this.unitOf(Math.max(0, Math.min(this.len, p)))); }
+    setStep(s) {
+      if (s === this.step) return;
+      this.step = s;
+      this.place = this.placeOf(this.unitOf(this.place));
+      this.strip.clear();
+      this.paintTabs();
+      this.show(0, false);
+      if (this.stepChanged) this.stepChanged();
+    }
+    cycleStep(dir) { const i = [1, 5, 10, 100].indexOf(this.step) + dir; if (i >= 0 && i < 4) this.setStep([1, 5, 10, 100][i]); }
+    paintTabs() { [1, 5, 10, 100].forEach((s, i) => this.tabEls[i].classList.toggle('on', s === this.step)); }
+    nav(k) {
+      if (k === 'ArrowRight' || k === ' ') this.next();
+      else if (k === 'ArrowLeft' || k === 'Backspace') this.prev();
+      else if (k === 'ArrowUp') this.cycleStep(1);
+      else if (k === 'ArrowDown') this.cycleStep(-1);
+      else return false;
+      return true;
+    }
+  }
+
+  // Explore: PI's digits, or a fresh run of random ones.
+  class DigitExplore extends Screen {
+    constructor(theme, lead, digits, getPos, setPos, getStep, setStep) {
+      super(theme);
+      this.digits = digits; this.getPos = getPos; this.getStep = getStep;
+      this.b = new DigitBrowser(this.root, lead, 'top');
+      const box = el('div', 'posbox', this.root);
+      this.pos = el('input', null, box);
+      this.pos.setAttribute('inputmode', 'numeric');
+      this.pos.setAttribute('enterkeyhint', 'go');
+      this.pos.addEventListener('focus', () => setTimeout(() => this.pos.select(), 0));
+      this.pos.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const n = parseInt(this.pos.value.replace(/\D/g, ''), 10);
+        if (!isNaN(n)) this.b.jumpTo(n);
+        this.pos.blur();
+        e.preventDefault();
+      });
+      this.pos.addEventListener('blur', () => { this.pos.value = fmt(this.b.place); });
+      this.b.moved = () => { this.pos.value = fmt(this.b.place); setPos(this.b.place); };
+      this.b.stepChanged = () => setStep(this.b.step);
+      swipeTap(this.b.view, () => this.b.next(), () => this.b.prev());
+      this.root.addEventListener('wheel', e => { if (e.deltaY > 0) this.b.next(); else if (e.deltaY < 0) this.b.prev(); }, { passive: true });
+    }
+    enter(first) { if (first) requestAnimationFrame(() => this.b.load(this.digits, this.digits.length, this.getPos(), this.getStep())); }
+    closed() { Store.save(); }
+    key(k) {
+      if (this.b.nav(k)) return true;
+      if (k === 'Enter') this.b.next();
+      else if (k === 'PageDown') this.b.jumpTo(this.b.place + 100);
+      else if (k === 'PageUp') this.b.jumpTo(this.b.place - 100);
+      else if (k === 'Home') this.b.jumpTo(0);
+      else return false;
+      return true;
+    }
+  }
+
+  const digitItem = c => ({ text: c, color: 'var(--ink)' });
+
+  class PiTest extends Screen {
+    constructor() {
+      super('pi');
+      this.strip = new Strip(this.root);
+      this.list = new ScoreList(this.root);
+      this.items = []; this.st = 'ready'; this.typed = 0; this.start = 0;
+      this.tick = 0;
+    }
+    get(i) { return this.items[i] || null; }
+    enter(first) { if (first || this.st === 'ready') requestAnimationFrame(() => this.reset()); }
+    closed() { clearInterval(this.tick); }
+    wantsKeypad() { return true; }
+    reset() {
+      this.st = 'ready'; this.typed = 0;
+      this.items = [digitItem('3')];
+      this.strip.clear();
+      this.strip.show(i => this.get(i), 0, false);
+      this.setTimer('0:00', null);
+      this.list.show(Store.data.PiTest, -1, null);
+      this.listing(true);
+    }
+    listing(on) { this.list.visible = on; this.root.classList.toggle('listing', on); }
+    digit(c) {
+      if (this.st === 'done' || this.typed >= Data.pi.length) return;
+      if (this.st === 'ready') {
+        this.st = 'run'; this.start = secsNow();
+        this.tick = setInterval(() => this.setTimer(clock(secsNow() - this.start), null), 100);
+        this.listing(false);
+      }
+      const want = Data.pi[this.typed];
+      if (c === want) {
+        this.typed++;
+        this.items.push(digitItem(c));
+        this.strip.show(i => this.get(i), this.items.length - 1, true);
+        if (this.typed === Data.pi.length) this.finish();
+      } else {
+        this.items.push({ text: c, color: ERR, bad: true });
+        this.strip.sub.textContent = want;
+        this.strip.show(i => this.get(i), this.items.length - 1, true);
+        this.finish();
+      }
+    }
+    finish() {
+      this.st = 'done'; clearInterval(this.tick);
+      const secs = Math.round((secsNow() - this.start) * 10) / 10;
+      this.setTimer(time(secs), null);
+      const s = { N: this.typed, Secs: secs, Date: stamp() };
+      let rank = -1;
+      if (this.typed > 0) { rank = Store.add(Store.data.PiTest, s); Store.save(); }
+      this.list.show(Store.data.PiTest, rank, rank < 0 ? s : null);
+      this.listing(true);
+    }
+    key(k) {
+      if (k >= '0' && k <= '9') { this.digit(k); return true; }
+      if ((k === 'Enter' || k === ' ') && this.st === 'done') { this.reset(); return true; }
+      return false;
+    }
+  }
+
+  class PiLevelRun extends Screen {
+    constructor(level) {
+      super('pi');
+      this.level = level;
+      this.strip = new Strip(this.root);
+      this.chunk = el('div', 'chunk', this.root);
+      const from = (level - 1) * 10;
+      for (let i = from; i < from + 10 && i < Data.pi.length; i++) el('span', i - from === 5 ? 'g' : null, this.chunk, Data.pi[i]);
+      this.chunk.addEventListener('click', () => this.key('Enter'));
+      this.items = []; this.st = 'study'; this.typed = 0; this.started = false; this.tick = 0;
+    }
+    get goal() { return this.level * 10; }
+    get(i) { return this.items[i] || null; }
+    enter(first) { if (first) this.study(); }
+    closed() { clearInterval(this.tick); }
+    wantsKeypad() { return true; }
+    study() {
+      this.st = 'study'; clearInterval(this.tick);
+      this.strip.clear();
+      this.strip.el.style.visibility = 'hidden';
+      this.chunk.style.visibility = '';
+      this.setTimer('', null);
+    }
+    begin() {
+      this.st = 'run'; this.typed = 0; this.started = false;
+      this.chunk.style.visibility = 'hidden';
+      this.strip.el.style.visibility = '';
+      this.items = [digitItem('3')];
+      this.strip.clear();
+      this.strip.show(i => this.get(i), 0, false);
+      this.setTimer('0:00', null);
+    }
+    digit(c) {
+      if (this.st === 'study') this.begin();
+      if (this.st !== 'run') return;
+      if (!this.started) { this.started = true; this.start = secsNow(); this.tick = setInterval(() => this.setTimer(clock(secsNow() - this.start), null), 100); }
+      const want = Data.pi[this.typed];
+      if (c === want) {
+        this.typed++;
+        this.items.push(digitItem(c));
+        this.strip.show(i => this.get(i), this.items.length - 1, true);
+        if (this.typed >= this.goal) this.end(true);
+      } else {
+        this.items.push({ text: c, color: ERR, bad: true });
+        this.strip.sub.textContent = want;
+        this.strip.show(i => this.get(i), this.items.length - 1, true);
+        this.end(false);
+      }
+    }
+    end(pass) {
+      clearInterval(this.tick);
+      const secs = Math.round((secsNow() - this.start) * 10) / 10;
+      this.st = pass ? 'pass' : 'fail';
+      this.setTimer(time(secs), pass ? OK : ERR);
+      if (pass) {
+        Store.best(Store.data.PiBest, this.level, secs);
+        Store.data.PiUnlocked = Math.max(Store.data.PiUnlocked, this.level + 1);
+        Store.save();
+      }
+    }
+    key(k) {
+      if (k >= '0' && k <= '9') { this.digit(k); return true; }
+      if (k !== 'Enter' && k !== ' ') return false;
+      if (this.st === 'study') this.begin();
+      else if (this.st === 'fail') this.study();
+      else if (this.st === 'pass') Shell.backOne();   // back to the level tiles
+      return true;
+    }
+  }
+
+  // ================================================================ level tiles
+  class LevelGrid extends Screen {
+    constructor(theme, total, unlocked, sub, best, start) {
+      super(theme);
+      Object.assign(this, { total, unlocked, sub, best, start });
+      this.box = el('div', 'tiles', this.root);
+      this.wrap = el('div', 'wrap', this.box);
+    }
+    enter() {
+      const wrap = this.wrap, tot = this.total(), un = this.unlocked();
+      wrap.innerHTML = '';
+      let next = null;
+      for (let n = 1; n <= tot; n++) {
+        const state = n < un ? 'done' : n === un ? 'next' : 'locked';
+        const t = el('div', 'tile ' + state, wrap);
+        el('div', 'n', t, n);
+        if (this.sub) el('div', 's', t, this.sub(n));
+        const bt = this.best(n);
+        if (bt != null) el('div', 'b', t, time(bt));
+        if (state !== 'locked') t.addEventListener('click', () => this.start(n));
+        if (state === 'next') next = t;
+      }
+      if (next) requestAnimationFrame(() => { const r = next.offsetTop - this.box.clientHeight / 2; if (r > 0) this.box.scrollTop = r; });
+    }
+    key(k) {
+      if (k !== 'Enter' && k !== ' ') return false;
+      this.start(Math.min(this.unlocked(), this.total()));
+      return true;
+    }
+  }
+
+  // ================================================================ cards
+  const Deck = {
+    ranks: ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'],
+    suits: ['♠︎', '♥︎', '♦︎', '♣︎'],
+    name(c) { return this.ranks[c % 13] + this.suits[Math.floor(c / 13)]; },
+    color(c) { const s = Math.floor(c / 13); return s === 1 || s === 2 ? 'var(--suit)' : 'var(--ink)'; },
+    item(c) { return { text: this.name(c), color: this.color(c) }; },
+    shuffled() { const d = []; for (let i = 0; i < 52; i++) d.push(i); return shuffle(d); },
+    rankOf(k) {
+      k = k.toLowerCase();
+      if (k === 'a') return 0;
+      if (k >= '2' && k <= '9') return +k - 1;
+      if (k === '0' || k === 't') return 9;
+      return { j: 10, q: 11, k: 12 }[k] != null ? { j: 10, q: 11, k: 12 }[k] : -1;
+    },
+    suitOf(k) { return { s: 0, h: 1, d: 2, c: 3 }[k.toLowerCase()] != null ? { s: 0, h: 1, d: 2, c: 3 }[k.toLowerCase()] : -1; },
+    levels: [[5, 30], [7, 35], [10, 45], [13, 55], [16, 65], [20, 80], [26, 100], [32, 120], [39, 140], [46, 160], [52, 180], [52, 150], [52, 120], [52, 90], [52, 60], [52, 45], [52, 30]]
+  };
+  const DURATIONS = [30, 60, 120, 300, 600];
+
+  // The pieces cards and numbers share: ready screen with ▶ and top 10, a memorize timer, a result view.
+  class TimedRun extends Screen {
+    constructor(theme, level, store) {
+      super(theme);
+      this.level = level; this.store = store;
+      this.st = 'ready'; this.passed = false; this.start = 0; this.memoSecs = 0; this.tick = 0;
+      this.timerClick = () => {
+        if (this.st === 'ready' && this.level === 0) this.stepDuration(1);
+        else if (this.st === 'memo') this.startRecall();      // tap the timer to go to the test early
+      };
+      this.result = el('div', 'result', this.root);
+      this.result.addEventListener('click', () => { if (this.st === 'result') this.key('Enter'); });
+      this.big = el('div', 'big', this.result);
+      this.review = el('div', 'review', this.result);
+      this.play = el('div', 'play', this.root, '▶');
+      this.play.addEventListener('click', () => this.startMemo());
+      this.list = new ScoreList(this.root);
+    }
+    get secKey() { return String(this.seconds); }
+    get scores() { const t = Store.data[this.store.test]; if (!t[this.secKey]) t[this.secKey] = []; return t[this.secKey]; }
+    enter(first) { if (first || this.st === 'ready') this.ready(); }
+    closed() { clearInterval(this.tick); }
+    stepDuration(dir) {
+      let i = DURATIONS.indexOf(this.seconds); if (i < 0) i = 1;
+      this.seconds = DURATIONS[(i + dir + DURATIONS.length) % DURATIONS.length];
+      Store.data[this.store.secs] = this.seconds; Store.save();
+      this.list.show(this.scores, -1, null);
+      this.setTimer(clock(this.seconds), null);
+    }
+    showList(on) {
+      this.list.visible = on;
+      if (on && this.st === 'result' && innerWidth <= 640) this.result.appendChild(this.list.el);
+      else if (this.list.el.parentNode !== this.root) this.root.appendChild(this.list.el);
+      this.result.classList.toggle('withlist', on && this.st === 'result');
+    }
+    beginMemoClock() {
+      this.start = secsNow();
+      clearInterval(this.tick);
+      this.tick = setInterval(() => this.onTick(), 100);
+      this.onTick();
+    }
+    onTick() {
+      if (this.st !== 'memo') return;
+      const rem = this.seconds - (secsNow() - this.start);
+      if (rem <= 0) { this.startRecall(); return; }
+      this.setTimer(clock(Math.ceil(rem)), rem <= 5 ? 'var(--ink)' : null);
+    }
+    stopMemoClock() {
+      clearInterval(this.tick);
+      this.memoSecs = Math.round(Math.min(this.seconds, secsNow() - this.start) * 10) / 10;
+      this.setTimer(time(this.memoSecs), null);
+    }
+    finishResult(score, count) {
+      this.big.textContent = score;
+      if (this.level === 0) {
+        const s = { N: score, Secs: this.memoSecs, Date: stamp() };
+        const rank = score > 0 ? Store.add(this.scores, s) : -1;
+        this.list.show(this.scores, rank, rank < 0 ? s : null);
+        this.big.style.color = 'var(--ink)';
+        this.setTimer(time(this.memoSecs), null);
+      } else {
+        this.passed = score === count;
+        this.big.style.color = this.passed ? OK : 'var(--ink)';
+        this.setTimer(time(this.memoSecs), this.passed ? OK : ERR);
+        if (this.passed) {
+          Store.best(Store.data[this.store.best], this.level, this.memoSecs);
+          Store.data[this.store.unlocked] = Math.max(Store.data[this.store.unlocked], Math.min(this.level + 1, this.store.levels + 1));
+        }
+      }
+      Store.save();
+    }
+    afterResult() {
+      if (this.level > 0 && this.passed) Shell.backOne();   // back to the level tiles
+      else this.ready();
+    }
+  }
+
+  class CardRun extends TimedRun {
+    constructor(level) {
+      super('cards', level, { test: 'CardTest', secs: 'CardSecs', best: 'CardBest', unlocked: 'CardUnlocked', levels: Deck.levels.length });
+      if (level > 0) { this.count = Deck.levels[level - 1][0]; this.seconds = Deck.levels[level - 1][1]; }
+      else { this.count = 52; this.seconds = Store.data.CardSecs; }
+      this.picks = []; this.deck = []; this.cur = 0; this.maxSeen = 0; this.pendingRank = -1;
+      this.stripBox = el('div', 'recallstrip', this.root);
+      this.stripBox.style.bottom = '0';
+      this.strip = new Strip(this.stripBox);
+      swipeTap(this.stripBox, () => this.next(), () => this.prev());
+      this.gridBox = el('div', 'cardgrid', this.root);
+      this.grid = el('div', 'grid', this.gridBox);
+      this.cells = [];
+      const portrait = innerWidth <= 640;
+      const order = [];
+      if (portrait) { for (let r = 0; r < 13; r++) for (let s = 0; s < 4; s++) order.push(s * 13 + r); }
+      else for (let c = 0; c < 52; c++) order.push(c);
+      for (const c of order) {
+        const cell = el('div', 'c', this.grid, Deck.name(c));
+        cell.style.color = Deck.color(c);
+        cell.addEventListener('click', () => this.pick(c));
+        this.cells[c] = cell;
+      }
+      this.done = el('div', 'done', this.gridBox, '✓');
+      this.done.addEventListener('click', () => this.submit());
+      this.root.insertBefore(this.result, null);
+    }
+    only(s) {
+      this.st = s;
+      this.stripBox.style.display = s === 'memo' || s === 'recall' ? '' : 'none';
+      this.stripBox.style.bottom = s === 'recall' ? (this.gridBox.offsetHeight + 60) + 'px' : '0';
+      this.gridBox.style.display = s === 'recall' ? '' : 'none';
+      if (s === 'recall') this.stripBox.style.bottom = (this.gridBox.offsetHeight + 60) + 'px';
+      this.result.style.display = s === 'result' ? '' : 'none';
+      this.play.style.display = s === 'ready' ? '' : 'none';
+      this.showList(this.level === 0 && (s === 'ready' || s === 'result'));
+    }
+    ready() {
+      clearInterval(this.tick);
+      this.only('ready');
+      this.strip.clear();
+      if (this.level === 0) this.list.show(this.scores, -1, null);
+      this.setTimer(clock(this.seconds), null);
+      this.timerClickOn();
+    }
+    timerClickOn() { Shell.applyTimer(this); }
+    memoItem(i) { return i >= 0 && i < this.count ? Deck.item(this.deck[i]) : null; }
+    pickItem(i) { return i >= 0 && i < this.picks.length ? Deck.item(this.picks[i]) : null; }
+    startMemo() {
+      this.deck = Deck.shuffled();
+      this.cur = 0; this.maxSeen = 0; this.picks = [];
+      this.only('memo');
+      this.strip.clear();
+      this.strip.max = 220;
+      this.strip.show(i => this.memoItem(i), 0, false);
+      this.beginMemoClock();
+    }
+    next() { if (this.st !== 'memo' || this.cur >= this.count - 1) return; this.cur++; this.maxSeen = Math.max(this.maxSeen, this.cur); this.strip.show(i => this.memoItem(i), this.cur, true); }
+    prev() { if (this.st !== 'memo' || this.cur <= 0) return; this.cur--; this.strip.show(i => this.memoItem(i), this.cur, true); }
+    startRecall() {
+      if (this.st !== 'memo') return;
+      this.stopMemoClock();
+      this.only('recall');
+      this.strip.clear();
+      this.strip.max = 130;
+      this.picks = []; this.pendingRank = -1;
+      for (const c of this.cells) c.classList.remove('used');
+    }
+    pick(c) {
+      if (this.st !== 'recall' || this.picks.indexOf(c) >= 0) return;
+      this.picks.push(c);
+      this.cells[c].classList.add('used');
+      this.strip.show(i => this.pickItem(i), this.picks.length - 1, true);
+      if ((this.level > 0 && this.picks.length >= this.count) || this.picks.length === 52) this.submit();
+    }
+    undo() {
+      if (this.st !== 'recall' || !this.picks.length) return;
+      const c = this.picks.pop();
+      this.cells[c].classList.remove('used');
+      if (!this.picks.length) this.strip.clear(); else this.strip.show(i => this.pickItem(i), this.picks.length - 1, true);
+    }
+    submit() {
+      if (this.st !== 'recall') return;
+      let score = 0;
+      while (score < this.picks.length && score < this.count && this.picks[score] === this.deck[score]) score++;
+      const shown = this.level > 0 ? this.count : Math.max(this.maxSeen + 1, this.picks.length);
+      this.review.className = 'review';
+      this.review.innerHTML = '';
+      for (let i = 0; i < shown; i++) {
+        const actual = this.deck[i], pick = i < this.picks.length ? this.picks[i] : -1, ok = pick === actual;
+        const cell = el('div', 'cell' + (ok ? '' : ' bad'), this.review);
+        const a = el('div', 'a', cell, Deck.name(actual)); a.style.color = Deck.color(actual);
+        const p = el('div', 'p', cell, ok ? '' : pick < 0 ? '–' : Deck.name(pick));
+        if (!ok && pick >= 0) p.style.textDecoration = 'line-through';
+      }
+      this.st = 'result';
+      this.finishResult(score, this.count);
+      this.only('result');
+    }
+    key(k) {
+      switch (this.st) {
+        case 'ready':
+          if (k === 'Enter' || k === ' ') this.startMemo();
+          else if (this.level === 0 && (k === 'ArrowRight' || k === 'ArrowUp')) this.stepDuration(1);
+          else if (this.level === 0 && (k === 'ArrowLeft' || k === 'ArrowDown')) this.stepDuration(-1);
+          else return false;
+          return true;
+        case 'memo':
+          if (k === 'ArrowRight' || k === ' ') this.next();
+          else if (k === 'ArrowLeft' || k === 'Backspace') this.prev();
+          else if (k === 'Enter') this.startRecall();
+          else return false;
+          return true;
+        case 'recall':
+          if (k === 'Backspace') { this.pendingRank = -1; this.undo(); return true; }
+          if (k === 'Enter') { this.submit(); return true; }
+          if (k.length === 1) {
+            const s = Deck.suitOf(k);
+            if (s >= 0 && this.pendingRank >= 0) { this.pick(s * 13 + this.pendingRank); this.pendingRank = -1; return true; }
+            const r = Deck.rankOf(k);
+            if (r >= 0) { this.pendingRank = r; return true; }
+          }
+          return false;
+        case 'result':
+          if (k !== 'Enter' && k !== ' ') return false;
+          this.afterResult();
+          return true;
+      }
+      return false;
+    }
+  }
+
+  // numbers: memorize random digits against the clock, then type them back
+  class NumRun extends TimedRun {
+    constructor(level) {
+      super('num', level, { test: 'NumTest', secs: 'NumSecs', best: 'NumBest', unlocked: 'NumUnlocked', levels: NumRun.levelCount });
+      this.count = level > 0 ? level : 2000;
+      this.seconds = level > 0 ? 60 : Store.data.NumSecs;
+      this.digits = ''; this.typed = []; this.maxSeen = 0;
+      this.b = new DigitBrowser(this.root, null, 'bottom');
+      this.b.moved = () => { this.maxSeen = Math.max(this.maxSeen, this.b.lastShown); };
+      this.b.stepChanged = () => { Store.data.NumStep = this.b.step; };
+      swipeTap(this.b.view, () => this.b.next(), () => this.b.prev());
+      this.recallBox = el('div', 'screen', this.root);
+      this.recall = new Strip(this.recallBox);
+      this.root.appendChild(this.result);
+      this.root.appendChild(this.play);
+      this.root.appendChild(this.list.el);
+      this.root.addEventListener('wheel', e => { if (this.st !== 'memo') return; if (e.deltaY > 0) this.b.next(); else if (e.deltaY < 0) this.b.prev(); }, { passive: true });
+    }
+    wantsKeypad() { return this.st === 'recall'; }
+    only(s) {
+      this.st = s;
+      this.b.view.style.display = s === 'memo' ? '' : 'none';
+      this.b.tabs.style.display = s === 'memo' ? '' : 'none';
+      this.recallBox.style.display = s === 'recall' ? '' : 'none';
+      this.result.style.display = s === 'result' ? '' : 'none';
+      this.play.style.display = s === 'ready' ? '' : 'none';
+      this.showList(this.level === 0 && (s === 'ready' || s === 'result'));
+      Shell.refreshKeypad();
+    }
+    ready() {
+      clearInterval(this.tick);
+      this.only('ready');
+      this.b.clear(); this.recall.clear();
+      if (this.level === 0) this.list.show(this.scores, -1, null);
+      this.setTimer(clock(this.seconds), null);
+    }
+    startMemo() {
+      this.digits = randomDigits(this.count);
+      this.maxSeen = 0; this.typed = [];
+      this.only('memo');
+      this.b.load(this.digits, this.count, 1, Store.data.NumStep);
+      this.maxSeen = this.b.lastShown;
+      this.beginMemoClock();
+    }
+    startRecall() {
+      if (this.st !== 'memo') return;
+      this.stopMemoClock();
+      this.only('recall');
+      this.recall.clear();
+      this.typed = [];
+    }
+    typedItem(i) { return i >= 0 && i < this.typed.length ? digitItem(this.typed[i]) : null; }
+    type(c) {
+      if (this.st !== 'recall' || this.typed.length >= this.count) return;
+      this.typed.push(c);
+      this.recall.show(i => this.typedItem(i), this.typed.length - 1, true);
+      if (this.level > 0 && this.typed.length >= this.count) this.submit();
+    }
+    undo() {
+      if (this.st !== 'recall' || !this.typed.length) return;
+      this.typed.pop();
+      if (!this.typed.length) this.recall.clear(); else this.recall.show(i => this.typedItem(i), this.typed.length - 1, true);
+    }
+    submit() {
+      if (this.st !== 'recall') return;
+      let score = 0;
+      while (score < this.typed.length && score < this.count && this.typed[score] === this.digits[score]) score++;
+      let shown = this.level > 0 ? this.count : Math.max(1, this.maxSeen, this.typed.length);
+      shown = Math.min(shown, this.count);
+      // the real digits in rows of 10; a missed digit gets a red background with yours under it
+      this.review.className = 'review digits';
+      this.review.innerHTML = '';
+      for (let i = 0; i < shown; i++) {
+        if (i > 0 && i % 10 === 0) el('div', 'brk' + (i % 50 === 0 ? ' sp' : ''), this.review);
+        const mine = i < this.typed.length ? this.typed[i] : '', ok = mine === this.digits[i];
+        const cell = el('div', 'cell' + (ok ? '' : ' bad') + (i % 10 === 5 ? ' g' : ''), this.review);
+        el('div', 'a', cell, this.digits[i]);
+        const p = el('div', 'p', cell, ok ? '' : mine || '–');
+        if (!ok && mine) p.style.textDecoration = 'line-through';
+      }
+      this.st = 'result';
+      this.finishResult(score, this.count);
+      this.only('result');
+    }
+    key(k) {
+      switch (this.st) {
+        case 'ready':
+          if (k === 'Enter' || k === ' ') this.startMemo();
+          else if (this.level === 0 && (k === 'ArrowRight' || k === 'ArrowUp')) this.stepDuration(1);
+          else if (this.level === 0 && (k === 'ArrowLeft' || k === 'ArrowDown')) this.stepDuration(-1);
+          else return false;
+          return true;
+        case 'memo':
+          if (k === 'Enter') { this.startRecall(); return true; }
+          return this.b.nav(k);
+        case 'recall':
+          if (k >= '0' && k <= '9') this.type(k);
+          else if (k === 'Backspace') this.undo();
+          else if (k === 'Enter') this.submit();
+          else return false;
+          return true;
+        case 'result':
+          if (k !== 'Enter' && k !== ' ') return false;
+          this.afterResult();
+          return true;
+      }
+      return false;
+    }
+  }
+  NumRun.levelCount = 100;
+
+  // ================================================================ geography
+  const Geo = {
+    continents: [], countries: [], error: null, loaded: false,
+    world: [-180, -56, 180, 84],
+    // what each continent view shows: lon0, lat0, lon1, lat1 (same order as geo.bin)
+    boxes: [[-20, -36, 55, 38], [25, -11, 150, 56], [-25, 34, 45, 71], [-170, 6, -50, 75], [110, -48, 190, 2], [-82, -56, -34, 13]],
+    parse(buf) {
+      const dv = new DataView(buf), dec = new TextDecoder('utf-8');
+      let p = 0;
+      const u8 = () => dv.getUint8(p++);
+      const i16 = () => { const v = dv.getInt16(p, true); p += 2; return v; };
+      const i32 = () => { const v = dv.getInt32(p, true); p += 4; return v; };
+      const f32 = () => { const v = dv.getFloat32(p, true); p += 4; return v; };
+      const str = () => {
+        let len = 0, shift = 0, b;
+        do { b = u8(); len |= (b & 0x7f) << shift; shift += 7; } while (b & 0x80);
+        const s = dec.decode(new Uint8Array(buf, p, len)); p += len; return s;
+      };
+      const alts = () => { const n = u8(), a = []; for (let i = 0; i < n; i++) a.push(str()); return a; };
+      const box = () => [f32(), f32(), f32(), f32()];
+      const rings = () => {
+        const n = i32(), r = [];
+        for (let i = 0; i < n; i++) {
+          const m = i32();
+          const a = new Int32Array(m * 2);
+          for (let k = 0; k < a.length; k++) a[k] = dv.getInt32(p + k * 4, true);
+          p += m * 8;
+          r.push(a);
+        }
+        return r;
+      };
+      if (str() !== 'GEO1') throw new Error('not map data');
+      const nCont = i32();
+      for (let i = 0; i < nCont; i++) this.continents.push(str());
+      const nc = i32();
+      for (let i = 0; i < nc; i++) {
+        const c = { code: str(), name: str() };
+        c.alts = alts(); c.cont = u8(); c.box = box(); c.rings = rings(); c.regions = []; c.cities = [];
+        const nr = i32();
+        for (let j = 0; j < nr; j++) { const g = { name: str(), country: c, index: j }; g.alts = alts(); g.box = box(); g.rings = rings(); c.regions.push(g); }
+        const ny = i32();
+        for (let j = 0; j < ny; j++) {
+          const y = { name: str() };
+          y.alts = alts(); y.lon = f32(); y.lat = f32(); y.pop = i32(); y.flags = u8(); y.region = i16();
+          c.cities.push(y);
+        }
+        this.countries.push(c);
+      }
+    },
+    norm(s) { return (s || '').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); },
+    matches(place, typed) {
+      const t = this.norm(typed);
+      if (!t) return false;
+      if (this.norm(place.name) === t) return true;
+      return (place.alts || []).some(a => this.norm(a) === t);
+    }
+  };
+
+  // The world uses Equal Earth; zoomed views use a plain map centered on the place,
+  // squeezed sideways by cos(latitude) so shapes look right.
+  class Proj {
+    constructor(equalEarth, lon0, lat0) { this.ee = equalEarth; this.lon0 = lon0; this.k = Math.cos(lat0 * Math.PI / 180); this.s = 1; this.ox = 0; this.oy = 0; }
+    static wrap(d) { while (d > 180) d -= 360; while (d < -180) d += 360; return d; }
+    raw(lon, lat) {
+      const l = Proj.wrap(lon - this.lon0) * Math.PI / 180, p = lat * Math.PI / 180;
+      if (this.ee) {
+        const A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796, M = Math.sqrt(3) / 2;
+        const th = Math.asin(M * Math.sin(p)), t2 = th * th, t6 = t2 * t2 * t2;
+        return [2 * Math.sqrt(3) * l * Math.cos(th) / (3 * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2))), th * (A1 + A2 * t2 + t6 * (A3 + A4 * t2))];
+      }
+      return [l * this.k, p];
+    }
+    p(lon, lat) { const r = this.raw(lon, lat); return [this.ox + r[0] * this.s, this.oy - r[1] * this.s]; }
+    continuous(a, b) { return Math.abs(Proj.wrap(a - this.lon0) - Proj.wrap(b - this.lon0)) < 180; }
+    rawBounds(b) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let i = 0; i <= 16; i++) {
+        const f = i / 16, lon = b[0] + (b[2] - b[0]) * f, lat = b[1] + (b[3] - b[1]) * f;
+        for (const q of [[lon, b[1]], [lon, b[3]], [b[0], lat], [b[2], lat]]) {
+          const r = this.raw(q[0], q[1]);
+          x0 = Math.min(x0, r[0]); x1 = Math.max(x1, r[0]); y0 = Math.min(y0, r[1]); y1 = Math.max(y1, r[1]);
+        }
+      }
+      return { x: x0, y: y0, w: Math.max(1e-9, x1 - x0), h: Math.max(1e-9, y1 - y0) };
+    }
+    fit(box, a) {
+      const b = this.rawBounds(box);
+      this.s = Math.min(a.w / b.w, a.h / b.h);
+      this.ox = a.x + a.w / 2 - this.s * (b.x + b.w / 2);
+      this.oy = a.y + a.h / 2 + this.s * (b.y + b.h / 2);
+    }
+    rect(box) { const b = this.rawBounds(box); return { x: this.ox + b.x * this.s, y: this.oy - (b.y + b.h) * this.s, w: b.w * this.s, h: b.h * this.s }; }
+  }
+
+  const MAP = { land: '#EAD6D4', hot: '#DCB9BC', ctx: '#F1E7E5', edge: '#FFFFFF', ctxEdge: '#F8F1F0', right: '#C6E0CC', wrong: '#F0C0B6', ring: '#C9A7AB' };
+
+  class GeoScreen extends Screen {
+    constructor() {
+      super('geo');
+      this.root.classList.add('geo');
+      this.svg = sv('svg', { class: 'map' }, this.root);
+      this.lv = 0; this.cont = -1; this.country = null; this.region = null; this.kind = 0;
+      this.layer = null; this.proj = null; this.fitRect = null; this.spots = []; this.hot = null;
+      this.testing = false; this.typing = false; this.finished = false; this.waiting = false;
+      this.items = []; this.at = 0; this.misses = 0; this.score = 0; this.start = 0; this.tick = 0; this.testKey = '';
+      this.bar = el('div', 'tabs bottom', this.root);
+      this.prompt = el('div', 'prompt', this.root);
+      this.prompt.addEventListener('click', () => { if (this.testing && this.finished) this.startTest(this.typing); });
+      this.answerBox = el('div', 'answer', this.root);
+      this.answer = el('input', null, this.answerBox);
+      for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'words'], ['spellcheck', 'false'], ['enterkeyhint', 'go']]) this.answer.setAttribute(k, v);
+      this.answer.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.answerEnter(); } });
+      this.answer.addEventListener('input', () => { if (!this.waiting) this.answer.className = ''; });
+      this.answerBox.style.display = 'none';
+      this.note = el('div', 'note', this.root);
+      this.size = [0, 0];
+      new ResizeObserver(() => {
+        const w = this.root.clientWidth, h = this.root.clientHeight;
+        if (!w || !h || (w === this.size[0] && h === this.size[1])) return;
+        this.size = [w, h];
+        if (this.testing && !this.typing) this.endTest();
+        if (!this.testing) this.rebuild();
+      }).observe(this.root);
+    }
+    enter(first) {
+      if (Geo.error) this.setTimer('map data: ' + Geo.error, ERR);
+      else if (!first) this.showName();
+    }
+    closed() { clearInterval(this.tick); }
+
+    boxOf(lv, c, co, re) { return lv === 0 ? Geo.world : lv === 1 ? Geo.boxes[c] : lv === 2 ? co.box : re.box; }
+    currentName() { return this.lv === 1 ? Geo.continents[this.cont] : this.lv === 2 ? this.country.name : this.lv === 3 ? this.region.name : ''; }
+
+    rebuild() { if (this.layer) this.layer.remove(); this.layer = null; this.build(); }
+
+    build() {
+      const w = this.root.clientWidth, h = this.root.clientHeight;
+      if (w < 20 || h < 20 || !Geo.countries.length) return;
+      this.spots = []; this.hot = null;
+      this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      const touchType = this.testing && this.typing && coarse;
+      const top = 72, bottom = touchType ? h * 0.56 : 90;
+      const area = { x: 24, y: top, w: Math.max(10, w - 48), h: Math.max(10, h - top - bottom) };
+      const box = this.boxOf(this.lv, this.cont, this.country, this.region);
+      this.proj = this.lv === 0 ? new Proj(true, 0, 0) : new Proj(false, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+      this.proj.fit(box, area);
+      this.fitRect = this.proj.rect(box);
+      this.view = { x: -80, y: -80, w: w + 160, h: h + 160 };
+      this.layer = sv('g', { class: 'layer' }, this.svg);
+      const ctx = [];
+      const C = Geo.countries;
+      if (this.lv === 0) {
+        Geo.continents.forEach((name, i) => {
+          const s = this.spot({ name }, i, MAP.land);
+          s.cont = i; s.opens = true;
+          const rings = [];
+          C.filter(c => c.cont === i).forEach(c => rings.push(...c.rings));
+          this.shape(s, rings, null);
+        });
+      } else if (this.lv === 1) {
+        C.filter(c => c.cont !== this.cont).forEach(c => ctx.push(...c.rings));
+        this.context(ctx);
+        C.filter(c => c.cont === this.cont).forEach(c => { const s = this.spot(c, c, MAP.land); s.opens = true; s.testable = true; this.shape(s, c.rings, MAP.edge); });
+      } else if (this.lv === 2) {
+        C.filter(c => c !== this.country).forEach(c => ctx.push(...c.rings));
+        this.context(ctx);
+        if (this.country.regions.length) {
+          this.country.regions.forEach(r => { const s = this.spot(r, r, MAP.land); s.opens = true; s.testable = this.kind === 0; this.shape(s, r.rings, MAP.edge); });
+        } else this.shape(this.spot(this.country, this.country, MAP.land), this.country.rings, MAP.edge);
+        if (this.kind === 1 || !this.country.regions.length) this.country.cities.filter(y => y.flags & 4).forEach(y => this.city(y));
+      } else {
+        C.filter(c => c !== this.country).forEach(c => ctx.push(...c.rings));
+        this.country.regions.filter(r => r !== this.region).forEach(r => ctx.push(...r.rings));
+        this.context(ctx);
+        this.shape(this.spot(this.region, this.region, MAP.land), this.region.rings, MAP.edge);
+        this.country.cities.filter(y => y.region === this.region.index).forEach(y => this.city(y));
+      }
+      // city dots above the shapes
+      for (const d of [...this.layer.querySelectorAll('.citydot')]) this.layer.appendChild(d);
+      this.buildBar();
+      this.showName();
+    }
+
+    spot(place, ref, fill) {
+      const s = { place, ref, cont: -1, base: fill, els: [], bounds: null, center: null, isCity: false, testable: false, opens: false };
+      this.spots.push(s);
+      return s;
+    }
+    setFill(s, color) { s.fill = color; for (const e of s.els) { if (e.getAttribute('data-ring')) e.style.color = color; else e.style.fill = color; } }
+
+    // Projects rings into one path. Returns d, the visible bounds, and a fallback dot for tiny places.
+    path(rings) {
+      const P = this.proj, v = this.view;
+      let d = '', bounds = null, dot = null, biggest = 0;
+      for (const r of rings) {
+        const n = r.length / 2;
+        if (n < 3) continue;
+        if (n > biggest) { biggest = n; dot = P.p(r[0] * 1e-4, r[1] * 1e-4); }
+        const pts = [];
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, prev = 0, seam = false, lx = 1e9, ly = 1e9;
+        for (let i = 0; i < n; i++) {
+          const lon = r[2 * i] * 1e-4, lat = r[2 * i + 1] * 1e-4;
+          if (i > 0 && !P.continuous(prev, lon)) { seam = true; break; }
+          prev = lon;
+          const q = P.p(lon, lat);
+          if (Math.abs(q[0] - lx) + Math.abs(q[1] - ly) < 0.7 && i < n - 1) continue;
+          lx = q[0]; ly = q[1];
+          pts.push(q[0].toFixed(1) + ' ' + q[1].toFixed(1));
+          if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1];
+        }
+        if (seam || pts.length < 3) continue;
+        if (x1 < v.x || x0 > v.x + v.w || y1 < v.y || y0 > v.y + v.h) continue;
+        d += 'M' + pts.join('L') + 'Z';
+        bounds = bounds ? { x0: Math.min(bounds.x0, x0), y0: Math.min(bounds.y0, y0), x1: Math.max(bounds.x1, x1), y1: Math.max(bounds.y1, y1) } : { x0, y0, x1, y1 };
+      }
+      return { d, bounds, dot };
+    }
+
+    context(rings) {
+      const r = this.path(rings);
+      if (r.d) sv('path', { d: r.d, class: 'ctx', fill: MAP.ctx, stroke: MAP.ctxEdge, 'stroke-width': 1, 'fill-rule': 'evenodd' }, this.layer);
+    }
+
+    shape(s, rings, stroke) {
+      const r = this.path(rings);
+      if (r.d) {
+        const p = sv('path', { d: r.d, class: 'spot', 'fill-rule': 'evenodd', 'stroke-linejoin': 'round' }, this.layer);
+        if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', 1); }
+        else { p.style.stroke = 'currentColor'; p.setAttribute('stroke-width', 0.8); }
+        s.els.push(p);
+        this.wire(s, p);
+        s.bounds = r.bounds;
+      }
+      this.setFill(s, s.base);
+      if (!stroke) { s.els.forEach(e => { e.style.color = s.base; }); }
+      if (this.lv === 0) { s.center = [this.fitRect.x + this.fitRect.w / 2, this.fitRect.y + this.fitRect.h / 2]; return; }
+      let b = s.bounds;
+      if (!b && r.dot && r.dot[0] > this.view.x && r.dot[0] < this.view.x + this.view.w && r.dot[1] > this.view.y && r.dot[1] < this.view.y + this.view.h) b = { x0: r.dot[0], y0: r.dot[1], x1: r.dot[0], y1: r.dot[1] };
+      if (!b) return;
+      s.center = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+      // places too small to see get a ring you can tap
+      if (b.x1 - b.x0 < 8 && b.y1 - b.y0 < 8) {
+        s.ring = sv('circle', { cx: s.center[0], cy: s.center[1], r: 7, fill: 'none', stroke: MAP.ring, 'stroke-width': 1, 'pointer-events': 'none' }, this.layer);
+        const hit = sv('circle', { cx: s.center[0], cy: s.center[1], r: coarse ? 14 : 9, fill: 'transparent' }, this.layer);
+        this.wire(s, hit);
+        if (!s.bounds) s.bounds = b;
+      }
+    }
+
+    city(y) {
+      const c = this.proj.p(y.lon, y.lat), v = this.view;
+      if (c[0] < v.x || c[0] > v.x + v.w || c[1] < v.y || c[1] > v.y + v.h) return;
+      const s = this.spot(y, y, 'var(--ink)');
+      s.isCity = true; s.testable = true; s.center = c; s.bounds = { x0: c[0], y0: c[1], x1: c[0], y1: c[1] };
+      // capitals (of the country or of a region) get a ring around the dot
+      const g = sv('g', { class: 'citydot', 'pointer-events': 'none' }, this.layer);
+      if (y.flags & 3) {
+        const ring = sv('circle', { cx: c[0], cy: c[1], r: 5.2, fill: 'none', 'stroke-width': 1.6, 'data-ring': 1 }, g);
+        ring.style.stroke = 'currentColor';
+        s.els.push(ring);
+        s.els.push(sv('circle', { cx: c[0], cy: c[1], r: 2.6, class: 'spot' }, g));
+      } else s.els.push(sv('circle', { cx: c[0], cy: c[1], r: 3.6, class: 'spot' }, g));
+      const hit = sv('circle', { cx: c[0], cy: c[1], r: coarse ? 14 : 9, fill: 'transparent', class: 'citydot' }, this.layer);
+      this.wire(s, hit);
+      this.setFill(s, s.base);
+    }
+
+    wire(s, e) {
+      if (canHover) {
+        e.addEventListener('pointerenter', () => this.hover(s));
+        e.addEventListener('pointerleave', () => { if (this.hot === s) this.hover(null); });
+      }
+      e.addEventListener('click', ev => { ev.stopPropagation(); this.tapped(s); });
+    }
+
+    hover(s) {
+      if (this.testing && this.typing) s = null;
+      if (s === this.hot) return;
+      if (this.hot) this.paint(this.hot, this.hot.base);
+      this.hot = s;
+      if (s && (s.opens || s.testable || s.isCity)) this.paint(s, s.isCity ? 'var(--accent)' : MAP.hot);
+      this.showName();
+    }
+    paint(s, color) {
+      this.setFill(s, color);
+      // a place too small to see shows its state on its ring
+      if (s.ring) {
+        const plain = color === MAP.land || color === MAP.hot;
+        s.ring.style.stroke = plain ? '' : color;
+        s.ring.setAttribute('stroke-width', plain ? 1 : 2.5);
+      }
+      for (const e of s.els) if (e.style.stroke === 'currentcolor' || e.getAttribute('stroke-width') === '0.8') e.style.color = color;
+    }
+
+    showName() {
+      if (this.testing) return;
+      if (this.hot) this.setTimer(this.hot.place.name, 'var(--ink)');
+      else this.setTimer(this.currentName(), null);
+    }
+
+    // Desktop: click zooms in. Touch: the first tap shows the name, a second tap zooms in.
+    tapped(s) {
+      if (this.testing) { if (!this.typing && !this.finished) this.check(s); return; }
+      if (!canHover && this.hot !== s) { this.hover(s); return; }
+      if (!s.opens) return;
+      if (this.lv === 0) this.navigate(1, s.cont, null, null, true);
+      else if (this.lv === 1) this.navigate(2, this.cont, s.ref, null, true);
+      else if (this.lv === 2 && s.ref.country) this.navigate(3, this.cont, this.country, s.ref, true);
+    }
+
+    onBack() {
+      if (this.testing) { this.endTest(); this.rebuild(); return true; }
+      if (this.lv === 3) { this.navigate(2, this.cont, this.country, null, false); return true; }
+      if (this.lv === 2) { this.navigate(1, this.country.cont, null, null, false); return true; }
+      if (this.lv === 1) { this.navigate(0, -1, null, null, false); return true; }
+      return false;
+    }
+
+    // Zooms: the place you picked grows to fill the view (or shrinks back into its parent).
+    navigate(lv, c, co, re, zoomIn) {
+      const childBox = zoomIn ? this.boxOf(lv, c, co, re) : this.boxOf(this.lv, this.cont, this.country, this.region);
+      const oldProj = this.proj, old = this.layer, oldFit = this.fitRect;
+      this.lv = lv; this.cont = c; this.country = co; this.region = re;
+      this.kind = lv === 2 && co && !co.regions.length ? 1 : 0;
+      this.layer = null;
+      this.build();
+      if (!old) return;
+      if (!this.layer || !oldProj) { old.remove(); return; }
+      const a = zoomIn ? oldProj.rect(childBox) : oldFit, b = zoomIn ? this.fitRect : this.proj.rect(childBox);
+      this.move(this.layer, b, a, true);
+      this.move(old, a, b, false);
+    }
+    move(g, from, to, entering) {
+      let s = Math.sqrt((to.w * to.h) / Math.max(1e-6, from.w * from.h));
+      if (!isFinite(s) || s <= 0) s = 1;
+      const tx = to.x + to.w / 2 - s * (from.x + from.w / 2), ty = to.y + to.h / 2 - s * (from.y + from.h / 2);
+      const moved = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      g.style.transition = 'none';
+      g.style.transform = entering ? moved : 'none';
+      g.style.opacity = entering ? 0 : 1;
+      if (!entering) g.style.pointerEvents = 'none';
+      void g.getBoundingClientRect();
+      g.style.transition = 'transform .48s cubic-bezier(.65,0,.35,1), opacity ' + (entering ? '.3s' : '.48s') + ' ease';
+      g.style.transform = entering ? 'none' : moved;
+      g.style.opacity = entering ? 1 : 0;
+      if (!entering) setTimeout(() => g.remove(), 520);
+    }
+
+    // ------------------------------------------------ the bar under the map
+    buildBar() {
+      const bar = this.bar;
+      bar.innerHTML = '';
+      bar.style.display = this.testing ? 'none' : '';
+      if (this.lv === 0) return;
+      const tab = (text, on, act) => { const t = el('div', 'tab' + (on ? ' on' : ''), bar, text); t.addEventListener('click', e => { e.stopPropagation(); act(); }); };
+      if (this.lv === 2 && this.country.regions.length && this.country.cities.some(y => y.flags & 4)) {
+        tab('regions', this.kind === 0, () => this.setKind(0));
+        tab('cities', this.kind === 1, () => this.setKind(1));
+        el('div', 'tab gap', bar);
+      }
+      if (this.pool().length < 2) { bar.innerHTML = ''; return; }
+      tab('click', false, () => this.startTest(false));
+      tab('type', false, () => this.startTest(true));
+    }
+    setKind(k) { if (k !== this.kind) { this.kind = k; this.rebuild(); } }
+
+    // ------------------------------------------------ tests
+    pool() {
+      const w = this.root.clientWidth, h = this.root.clientHeight;
+      return this.spots.filter(s => s.testable && s.center && s.center[0] > 10 && s.center[0] < w - 10 && s.center[1] > 10 && s.center[1] < h - 10);
+    }
+    scope() {
+      if (this.lv === 1) return Geo.continents[this.cont];
+      if (this.lv === 2) return this.country.code + (this.kind === 1 ? '/cities' : '/regions');
+      if (this.lv === 3) return this.country.code + '/' + this.region.name + '/cities';
+      return 'world';
+    }
+    startTest(type) {
+      if (this.testing) this.endTest();
+      this.testing = true; this.typing = type; this.finished = false; this.waiting = false;
+      this.root.classList.toggle('typetouch', type && coarse);
+      this.rebuild();
+      const pool = this.pool();
+      if (pool.length < 2) { this.endTest(); this.rebuild(); return; }
+      this.items = shuffle(pool);
+      this.at = 0; this.misses = 0; this.score = 0;
+      this.testKey = (type ? 'type|' : 'click|') + this.scope();
+      this.hover(null);
+      this.bar.style.display = 'none';
+      this.note.textContent = ''; this.note.style.color = OK; this.note.style.fontWeight = 600;
+      this.answerBox.style.display = type ? '' : 'none';
+      this.prompt.style.display = type ? 'none' : '';
+      this.prompt.style.color = 'var(--ink)';
+      this.prompt.classList.remove('tap');
+      this.start = secsNow();
+      clearInterval(this.tick);
+      this.tick = setInterval(() => { if (this.testing && !this.finished) this.setTimer(clock(secsNow() - this.start), null); }, 250);
+      this.setTimer('0:00', null);
+      this.showItem();
+    }
+    showItem() {
+      const s = this.items[this.at];
+      if (this.typing) {
+        this.paint(s, 'var(--accent)');
+        this.answer.value = '';
+        this.answer.className = '';
+        this.note.textContent = '';
+        this.answer.focus();
+      } else this.prompt.textContent = s.place.name;
+    }
+    mark(s, ok) { s.base = s.isCity ? (ok ? OK : ERR) : (ok ? MAP.right : MAP.wrong); this.paint(s, s.base); }
+    flash(s) {
+      const back = s.base;
+      this.paint(s, s.isCity ? ERR : MAP.wrong);
+      setTimeout(() => { if (s.base === back) this.paint(s, back); }, 450);
+    }
+    // click test: right first time scores; three wrong taps show the answer and move on
+    check(s) {
+      const want = this.items[this.at];
+      if (s === want) { if (this.misses === 0) this.score++; this.mark(want, this.misses === 0); this.advance(); return; }
+      if (s.testable && s.base !== MAP.right && s.base !== OK) this.flash(s);
+      this.misses++;
+      if (this.misses >= 3) { this.mark(want, false); this.advance(); }
+    }
+    answerEnter() {
+      if (!this.testing || this.finished) return;
+      if (this.waiting) { this.waiting = false; this.advance(); return; }
+      const want = this.items[this.at];
+      if (Geo.matches(want.place, this.answer.value)) { this.score++; this.mark(want, true); this.advance(); }
+      else {
+        // wrong (or blank): show the right name, Enter moves on
+        this.mark(want, false);
+        this.waiting = true;
+        this.answer.className = 'bad' + (this.answer.value ? ' struck' : '');
+        this.note.textContent = want.place.name;
+      }
+    }
+    advance() { this.misses = 0; this.at++; if (this.at >= this.items.length) this.finish(); else this.showItem(); }
+    finish() {
+      this.finished = true;
+      clearInterval(this.tick);
+      const secs = Math.round((secsNow() - this.start) * 10) / 10, perfect = this.score === this.items.length;
+      this.setTimer(time(secs), perfect ? OK : null);
+      const best = Store.data.GeoBest[this.testKey];
+      const better = !best || this.score > best.N || (this.score === best.N && secs < best.Secs);
+      if (better) { Store.data.GeoBest[this.testKey] = { N: this.score, Secs: secs, Date: stamp() }; Store.save(); }
+      this.answerBox.style.display = 'none';
+      this.answer.blur();
+      this.prompt.style.display = '';
+      this.prompt.textContent = this.score + ' / ' + this.items.length;
+      this.prompt.style.color = perfect ? OK : 'var(--ink)';
+      this.prompt.classList.add('tap');
+      // the best before this run, if this one did not beat it
+      this.note.style.color = 'var(--mute)'; this.note.style.fontWeight = 400;
+      this.note.textContent = better ? '' : best.N + ' / ' + this.items.length + '   ' + time(best.Secs);
+    }
+    endTest() {
+      const wasTouchType = this.root.classList.contains('typetouch');
+      this.testing = false; this.finished = false; this.waiting = false;
+      clearInterval(this.tick);
+      this.root.classList.remove('typetouch');
+      this.answerBox.style.display = 'none';
+      this.answer.blur();
+      this.prompt.textContent = ''; this.prompt.classList.remove('tap');
+      this.note.textContent = '';
+      this.bar.style.display = '';
+      this.showName();
+      return wasTouchType;
+    }
+    key(k) {
+      if (this.testing && this.finished && (k === 'Enter' || k === ' ')) { this.startTest(this.typing); return true; }
+      return false;
+    }
+  }
+
+  // ================================================================ data, keys, keypad, start
+  const Data = { pi: '', help: '' };
+
+  function buildKeypad() {
+    const kp = Shell.keypad;
+    for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Backspace', '0', 'Enter']) {
+      const b = el('button', k.length > 1 ? 'fn' : null, kp, k === 'Backspace' ? '⌫' : k === 'Enter' ? '↵' : k);
+      b.addEventListener('click', e => { e.preventDefault(); const s = Shell.current; if (s) s.key(k); });
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT') { if (e.key === 'Escape') a.blur(); return; }
+    if (e.key === 'F1') { Shell.toggleHelp(); e.preventDefault(); return; }
+    const s = Shell.current;
+    if (!s) return;
+    if (s.key(e.key)) { e.preventDefault(); return; }
+    if (e.key === 'Escape') { Shell.backOne(); e.preventDefault(); }
+  });
+
+  Shell.back.addEventListener('click', () => Shell.backOne());
+  Shell.help.addEventListener('click', () => Shell.toggleHelp());
+  Shell.cog.addEventListener('click', () => Shell.toggleSettings());
+  Shell.timer.addEventListener('click', () => { const s = Shell.current; if (s && s.timerClick) s.timerClick(); });
+  window.addEventListener('resize', () => Shell.refreshKeypad());
+
+  async function boot() {
+    Store.load();
+    buildKeypad();
+    themeVars(document.body, 'plain');
+    setPage(THEMES.plain.bg, true);
+    Shell.go(new Home());
+    try {
+      const [pi, help] = await Promise.all([fetch('pi.txt').then(r => r.text()), fetch('help.txt').then(r => r.text())]);
+      let d = pi.replace(/\D/g, '');
+      if (d.startsWith('31415')) d = d.slice(1);
+      Data.pi = d; Data.help = help;
+    } catch (e) { Data.help = '# Memory\nCould not load files: ' + e.message; }
+    try {
+      const buf = await fetch('geo.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      Geo.parse(buf);
+    } catch (e) { Geo.error = String(e.message || e); }
+    if (Shell.current instanceof GeoScreen) Shell.current.rebuild();
+  }
+  boot();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+})();
