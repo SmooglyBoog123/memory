@@ -1479,7 +1479,8 @@
     fit(box, a, extra) {
       const b = this.rawBounds(box);
       const contain = Math.min(a.w / b.w, a.h / b.h), cover = Math.max(a.w / b.w, a.h / b.h);
-      this.s = Math.min(cover, contain * (extra || 1));
+      // extra 'height': the place fills the area from top to bottom (phones)
+      this.s = extra === 'height' ? a.h / b.h : Math.min(cover, contain * (extra || 1));
       this.ox = a.x + a.w / 2 - this.s * (b.x + b.w / 2);
       this.oy = a.y + a.h / 2 + this.s * (b.y + b.h / 2);
       return contain / this.s;
@@ -1492,6 +1493,11 @@
   const MAP_SAT = { land: 'rgba(244,230,228,.22)', hot: 'rgba(220,185,188,.56)', ctx: 'rgba(248,241,240,.6)', edge: '#FFFFFF', ctxEdge: 'rgba(255,255,255,.4)',
     right: 'rgba(198,224,204,.72)', wrong: 'rgba(240,192,182,.72)', ring: '#C9A7AB' };
   let MAP = MAP_PLAIN;
+  // the USA view frames the lower 48; Alaska and Hawaii get their own small boxes
+  const USA48 = [-125, 21, -66.8, 49.5];
+  // fixed frames for places whose outlying islands would make them tiny
+  const REGION_BOX = { 'USA|Alaska': [-179.9, 51, -129.5, 71.6], 'USA|Hawaii': [-160.6, 18.8, -154.7, 22.4] };
+  const regionBox = re => REGION_BOX[re.country.code + '|' + re.name] || re.box;
 
   // Satellite pictures: Sentinel-2 cloudless 2020 by EOX (s2maps.eu, CC BY-NC-SA 4.0, contains modified
   // Copernicus Sentinel data 2020), the same tiles the map printer uses. Web-Mercator tiles are redrawn
@@ -1620,7 +1626,7 @@
     }
     closed() { clearInterval(this.tick); }
 
-    boxOf(lv, c, co, re) { return lv === 0 ? Geo.world : lv === 1 ? Geo.boxes[c] : lv === 2 ? co.box : re.box; }
+    boxOf(lv, c, co, re) { return lv === 0 ? Geo.world : lv === 1 ? Geo.boxes[c] : lv === 2 ? (co.code === 'USA' ? USA48 : co.box) : regionBox(re); }
     currentName() { return this.lv === 1 ? Geo.continents[this.cont] : this.lv === 2 ? this.country.name : this.lv === 3 ? this.region.name : ''; }
 
     rebuild() { if (this.layer) this.layer.remove(); this.layer = null; this.build(); }
@@ -1631,17 +1637,18 @@
       this.spots = []; this.hot = null;
       this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
       const touchType = this.testing && this.typing && coarse;
-      const top = coarse ? 60 : 72, bottom = touchType ? h * 0.56 : coarse ? 76 : 90, side = coarse ? 8 : 24;
+      const top = coarse ? 92 : 72, bottom = touchType ? h * 0.56 : coarse ? 62 : 90, side = coarse ? 0 : 24;
       const area = { x: side, y: top, w: Math.max(10, w - 2 * side), h: Math.max(10, h - top - bottom) };
+      this.area = area;
       const box = this.boxOf(this.lv, this.cont, this.country, this.region);
       this.proj = this.lv === 0 ? new Proj(true, 0, 0) : new Proj(false, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
-      // phones start zoomed in (the map fills the screen); pinch out to see all of it
-      this.ratio = this.proj.fit(box, area, coarse ? 2.4 : 1);
+      // phones: the place fills the screen from top to bottom and you can't zoom out past that
+      this.ratio = this.proj.fit(box, area, coarse ? 'height' : 1);
       this.fitRect = this.proj.rect(box);
-      // draw everything that can come into view when zoomed all the way out
-      const hw = w / 2 / this.ratio + 80, hh = h / 2 / this.ratio + 80;
-      this.view = { x: w / 2 - hw, y: h / 2 - hh, w: 2 * hw, h: 2 * hh };
-      this.scalers = [];
+      // draw everything that can come into view (the whole place, plus the screen around it)
+      const f = this.fitRect, x0 = Math.min(0, f.x), y0 = Math.min(0, f.y), x1 = Math.max(w, f.x + f.w), y1 = Math.max(h, f.y + f.h);
+      this.view = { x: x0 - 80, y: y0 - 80, w: x1 - x0 + 160, h: y1 - y0 + 160 };
+      this.scalers = []; this.insets = {};
       this.setCam(1, 0, 0);
       this.layer = sv('g', { class: 'layer' }, this.cam);
       const sat = !!Store.data.Satellite;
@@ -1665,10 +1672,15 @@
       } else if (this.lv === 2) {
         C.filter(c => c !== this.country).forEach(c => ctx.push(...c.rings));
         this.context(ctx);
+        const away = this.country.code === 'USA' ? this.usaInsets() : {};
         if (this.country.regions.length) {
-          this.country.regions.forEach(r => { const s = this.spot(r, r, MAP.land); s.opens = true; s.testable = this.kind === 0; this.shape(s, r.rings, MAP.edge); });
+          this.country.regions.forEach(r => {
+            const s = this.spot(r, r, MAP.land), ins = away[r.index];
+            s.opens = true; s.testable = this.kind === 0;
+            this.shape(s, r.rings, MAP.edge, ins && ins.proj, ins && ins.g);
+          });
         } else this.shape(this.spot(this.country, this.country, MAP.land), this.country.rings, MAP.edge);
-        if (this.kind === 1 || !this.country.regions.length) this.country.cities.filter(y => y.flags & 4).forEach(y => this.city(y));
+        if (this.kind === 1 || !this.country.regions.length) this.country.cities.filter(y => y.flags & 4).forEach(y => this.city(y, away[y.region] && away[y.region].proj));
       } else {
         C.filter(c => c !== this.country).forEach(c => ctx.push(...c.rings));
         this.country.regions.filter(r => r !== this.region).forEach(r => ctx.push(...r.rings));
@@ -1680,6 +1692,29 @@
       for (const d of [...this.layer.querySelectorAll('.citydot')]) this.layer.appendChild(d);
       this.buildBar();
       this.showName();
+    }
+
+    // USA: Alaska and Hawaii in small framed boxes at the bottom left, so the lower 48 can be big
+    usaInsets() {
+      const f = this.fitRect, out = {};
+      const specs = [
+        ['Alaska', { x: f.x + 4, y: f.y + f.h * 0.66, w: f.w * 0.26, h: f.h * 0.33 }],
+        ['Hawaii', { x: f.x + f.w * 0.28, y: f.y + f.h * 0.765, w: f.w * 0.15, h: f.h * 0.225 }]
+      ];
+      for (const [name, rect] of specs) {
+        const r = this.country.regions.find(q => q.name === name);
+        if (!r) continue;
+        const box = regionBox(r);
+        const P = new Proj(false, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+        P.fit(box, { x: rect.x + 6, y: rect.y + 6, w: rect.w - 12, h: rect.h - 12 }, 1);
+        const id = 'inset' + (++GeoScreen.clips);
+        const cp = sv('clipPath', { id }, this.layer);
+        sv('rect', { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 6 }, cp);
+        sv('rect', { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 6, fill: THEMES.geo.bg, stroke: MAP_PLAIN.ring, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, this.layer);
+        out[r.index] = { rect, proj: P, g: sv('g', { 'clip-path': 'url(#' + id + ')' }, this.layer) };
+      }
+      this.insets = out;
+      return out;
     }
 
     // the faint satellite picture under the map: made in the background, faded in when ready
@@ -1703,8 +1738,8 @@
     setFill(s, color) { s.fill = color; for (const e of s.els) { if (e.getAttribute('data-ring')) e.style.color = color; else e.style.fill = color; } }
 
     // Projects rings into one path. Returns d, the visible bounds, and a fallback dot for tiny places.
-    path(rings) {
-      const P = this.proj, v = this.view;
+    path(rings, proj) {
+      const P = proj || this.proj, v = this.view;
       let d = '', bounds = null, dot = null, biggest = 0;
       for (const r of rings) {
         const n = r.length / 2;
@@ -1735,10 +1770,10 @@
       if (r.d) sv('path', { d: r.d, class: 'ctx', fill: MAP.ctx, stroke: MAP.ctxEdge, 'stroke-width': 1, 'fill-rule': 'evenodd', 'vector-effect': 'non-scaling-stroke' }, this.layer);
     }
 
-    shape(s, rings, stroke) {
-      const r = this.path(rings);
+    shape(s, rings, stroke, proj, parent) {
+      const r = this.path(rings, proj);
       if (r.d) {
-        const p = sv('path', { d: r.d, class: 'spot', 'fill-rule': 'evenodd', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, this.layer);
+        const p = sv('path', { d: r.d, class: 'spot', 'fill-rule': 'evenodd', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, parent || this.layer);
         if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', 1); }
         else { p.style.stroke = 'currentColor'; p.setAttribute('stroke-width', 0.8); }
         s.els.push(p);
@@ -1761,8 +1796,8 @@
       }
     }
 
-    city(y) {
-      const c = this.proj.p(y.lon, y.lat), v = this.view;
+    city(y, proj) {
+      const c = (proj || this.proj).p(y.lon, y.lat), v = this.view;
       if (c[0] < v.x || c[0] > v.x + v.w || c[1] < v.y || c[1] > v.y + v.h) return;
       const s = this.spot(y, y, 'var(--ink)');
       s.isCity = true; s.testable = true; s.center = c; s.bounds = { x0: c[0], y0: c[1], x1: c[0], y1: c[1] };
@@ -1833,7 +1868,7 @@
     // Zooms: the place you picked grows to fill the view (or shrinks back into its parent).
     navigate(lv, c, co, re, zoomIn) {
       const childBox = zoomIn ? this.boxOf(lv, c, co, re) : this.boxOf(this.lv, this.cont, this.country, this.region);
-      const oldProj = this.proj, old = this.layer, oldFit = this.fitRect;
+      const oldProj = this.proj, old = this.layer, oldFit = this.fitRect, oldInsets = this.insets || {}, oldRegion = this.region;
       const oz = this.z, opx = this.px, opy = this.py;     // where the camera was (build resets it)
       this.lv = lv; this.cont = c; this.country = co; this.region = re;
       this.kind = lv === 2 && co && !co.regions.length ? 1 : 0;
@@ -1841,7 +1876,10 @@
       this.build();
       if (!old) return;
       if (!this.layer || !oldProj) { old.remove(); return; }
-      const a = zoomIn ? oldProj.rect(childBox) : oldFit, b = zoomIn ? this.fitRect : this.proj.rect(childBox);
+      let a = zoomIn ? oldProj.rect(childBox) : oldFit, b = zoomIn ? this.fitRect : this.proj.rect(childBox);
+      // Alaska and Hawaii grow out of (and shrink back into) their boxes
+      if (zoomIn && re && oldInsets[re.index]) a = oldInsets[re.index].rect;
+      if (!zoomIn && oldRegion && this.insets[oldRegion.index]) b = this.insets[oldRegion.index].rect;
       // the old map keeps the pan and zoom it had, so nothing jumps when the animation starts
       const seen = { x: a.x * oz + opx, y: a.y * oz + opy, w: a.w * oz, h: a.h * oz };
       this.move(this.layer, b, seen, true);
@@ -1885,9 +1923,10 @@
     // Testable places that are on the map when it is zoomed out to show the whole place
     // (on a computer that is the normal view; on a phone the map starts zoomed in).
     pool() {
-      const w = this.root.clientWidth, h = this.root.clientHeight, r = this.ratio;
+      const w = this.root.clientWidth, h = this.root.clientHeight, r = this.ratio, f = this.fitRect;
       return this.spots.filter(s => {
         if (!s.testable || !s.center) return false;
+        if (coarse) return s.center[0] > f.x - 10 && s.center[0] < f.x + f.w + 10 && s.center[1] > f.y - 10 && s.center[1] < f.y + f.h + 10;
         const x = w / 2 + (s.center[0] - w / 2) * r, y = h / 2 + (s.center[1] - h / 2) * r;
         return x > 10 && x < w - 10 && y > 10 && y < h - 10;
       });
@@ -1895,27 +1934,41 @@
 
     // ------------------------------------------------ the camera (pan and zoom)
     dot(c, r) { this.scalers.push([c, r]); c.setAttribute('r', r / this.z); return c; }
-    setCam(z, px, py) {
+    setCam(z, px, py, moving) {
       this.z = z; this.px = px; this.py = py;
       this.cam.setAttribute('transform', 'translate(' + px + ' ' + py + ') scale(' + z + ')');
-      // dots and rings keep their size on screen
+      // dots and rings keep their size on screen (while a finger is moving, only now and then)
+      if (moving && this.dotZ && Math.abs(z / this.dotZ - 1) < 0.2) return;
+      this.dotZ = z;
       for (const [c, r] of this.scalers) c.setAttribute('r', r / z);
     }
+    // applies a camera change at the next frame, so fast finger moves don't pile up
+    camSoon(z, px, py) {
+      this.want = [z, px, py];
+      if (this.frame) return;
+      this.frame = requestAnimationFrame(() => { this.frame = 0; const [a, b, c] = this.want; this.clampCam(a, b, c, true); });
+    }
+    get minZ() { return coarse ? 1 : this.ratio * 0.95; }
     // keeps the middle of the screen over the map, and the zoom between "all of it" and 10x
-    clampCam(z, px, py) {
+    clampCam(z, px, py, moving) {
       const w = this.root.clientWidth, h = this.root.clientHeight, f = this.fitRect;
-      z = Math.max(this.ratio * 0.95, Math.min(10, z));
-      if (f) {
+      z = Math.max(this.minZ, Math.min(coarse ? 12 : 10, z));
+      if (f && coarse) {
+        // phones: the place always covers the map area; if it is smaller on one side, it stays centered
+        const A = this.area, lock = (lo, size, aLo, aSize, t) => size * z >= aSize ? Math.min(aLo - lo * z, Math.max(aLo + aSize - (lo + size) * z, t)) : aLo + (aSize - size * z) / 2 - lo * z;
+        px = lock(f.x, f.w, A.x, A.w, px);
+        py = lock(f.y, f.h, A.y, A.h, py);
+      } else if (f) {
         const mx = f.w * 0.1 + 20, my = f.h * 0.1 + 20;
         let cx = (w / 2 - px) / z, cy = (h / 2 - py) / z;
         cx = Math.max(f.x - mx, Math.min(f.x + f.w + mx, cx));
         cy = Math.max(f.y - my, Math.min(f.y + f.h + my, cy));
         px = w / 2 - cx * z; py = h / 2 - cy * z;
       }
-      this.setCam(z, px, py);
+      this.setCam(z, px, py, moving);
     }
     zoomAt(x, y, z) {
-      const nz = Math.max(this.ratio * 0.95, Math.min(10, z));
+      const nz = Math.max(this.minZ, Math.min(coarse ? 12 : 10, z));
       const wx = (x - this.px) / this.z, wy = (y - this.py) / this.z;
       this.clampCam(nz, x - wx * nz, y - wy * nz);
     }
@@ -1938,9 +1991,9 @@
       this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.ptrs.size >= 2 && this.pinch) {
         const [a, b] = [...this.ptrs.values()], r = this.svg.getBoundingClientRect(), p = this.pinch;
-        const z = Math.max(this.ratio * 0.95, Math.min(10, p.z * Math.hypot(a.x - b.x, a.y - b.y) / p.d));
+        const z = Math.max(this.minZ, Math.min(coarse ? 12 : 10, p.z * Math.hypot(a.x - b.x, a.y - b.y) / p.d));
         const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-        this.clampCam(z, mx - p.wx * z, my - p.wy * z);
+        this.camSoon(z, mx - p.wx * z, my - p.wy * z);
         return;
       }
       const g = this.gesture;
@@ -1949,7 +2002,7 @@
       if (!g.moving && Math.hypot(dx, dy) > 8) g.moving = true;
       if (!g.moving) return;
       this.justMoved = true;
-      this.clampCam(this.z, g.px + dx, g.py + dy);
+      this.camSoon(this.z, g.px + dx, g.py + dy);
     }
     up(e) {
       if (!this.ptrs.has(e.pointerId)) return;
@@ -1959,13 +2012,13 @@
         // one finger left after a pinch: carry on panning from here
         const p = [...this.ptrs.values()][0];
         this.gesture = { sx: p.x, sy: p.y, px: this.px, py: this.py, moving: true };
-      } else if (this.ptrs.size === 0) this.gesture = null;
+      } else if (this.ptrs.size === 0) { this.gesture = null; this.setCam(this.z, this.px, this.py); }
     }
     // brings a place into the part of the screen you can see (above the keyboard when typing)
     showSpot(s) {
       if (!s.center) return;
       const w = this.root.clientWidth, h = this.root.clientHeight;
-      const top = 60, bottom = this.root.classList.contains('typetouch') ? h * 0.44 : h - 80;
+      const top = coarse ? 92 : 60, bottom = this.root.classList.contains('typetouch') ? h * 0.44 : h - 80;
       const x = s.center[0] * this.z + this.px, y = s.center[1] * this.z + this.py;
       if (x > 30 && x < w - 30 && y > top + 20 && y < bottom - 20) return;
       const from = [this.px, this.py], to = [w / 2 - s.center[0] * this.z, (top + bottom) / 2 - s.center[1] * this.z];
@@ -2075,6 +2128,8 @@
       return false;
     }
   }
+
+  GeoScreen.clips = 0;
 
   // ================================================================ data, keys, keypad, start
   const Data = { pi: '', help: '' };

@@ -53,7 +53,8 @@ Type all of them back in order to pass and unlock the next level.
 ## Map
 Tap a continent once to see its name, and again to zoom in and see its countries. A country zooms into its regions, and a region shows its biggest cities.
 ‹ zooms back out one step.
-Drag to move the map around. Pinch to zoom in or out (on a computer: drag with the mouse, scroll to zoom). On a phone each map starts zoomed in; pinch out to see all of it.
+Drag to move the map around. Pinch to zoom in (on a computer: drag with the mouse, scroll to zoom). On a phone each map fills the screen from top to bottom and can't be zoomed out further.
+In the USA, Alaska and Hawaii are in small boxes at the bottom left, so the other states can be bigger. They work like any other state.
 When you type a name, the map moves the lit-up place into view on its own.
 A small circle marks a place too small to see. Tap the circle.
 A ringed dot is a capital (of the country or of the region).

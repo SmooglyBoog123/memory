@@ -245,7 +245,8 @@ button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
   .geo .tab { font-size: 18px; padding: 8px 12px 9px; }
   .geo.typetouch .answer { top: 44%; }
   .geo.typetouch .note { top: calc(44% + 52px); }
-  #timer { font-size: 22px; top: calc(var(--top) + 20px); }
+  /* phones: the timer / place name sits just below the top buttons, so long names never run into them */
+  #timer { font-size: 21px; top: calc(var(--top) + 54px); max-width: 94vw; }
   .page { inset: 80px 8px 92px; }
 }
 
