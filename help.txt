@@ -112,8 +112,8 @@ Each tile shows the number of words and the time you get to memorize them. Type 
 The major system gives every number from 00 to 99 a word you can picture, using sounds for digits: 0 s/z, 1 t/d, 2 n, 3 m, 4 r, 5 l, 6 j/sh/ch, 7 k/g, 8 f/v, 9 p/b. Vowels (and w, h, y) don't count. 14 = t + r = tire.
 Open it by holding down the dial in the middle of the home screen.
 It starts with a common word list. Tap any word to change it. Done (or tapping elsewhere) keeps it.
-number: a drill where you see a number and type its word. word: you see a word and type its number. Every number that has a word comes up once.
-Tap Go after each answer. A wrong answer shows the right one; tap Go to go on. At the end you see your score and time, and your best if you didn't beat it. Tap the score to drill again. ‹ goes back to the list.
+number: a drill where you see a number and type its word. word: you see a word and type its number on the keypad. Every number that has a word comes up once.
+Tap Go (or ↵ on the keypad) after each answer. A wrong answer shows the right one; tap Go to go on. At the end you see your score and time, and your best if you didn't beat it. Tap the score to drill again. ‹ goes back to the list.
 Each person has their own list. Later each number can get a picture as well.
 
 # Settings

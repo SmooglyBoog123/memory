@@ -2272,7 +2272,25 @@
       this.input.addEventListener('input', () => { if (!this.waiting) this.input.className = ''; });
       this.items = []; this.waiting = false; this.onEnter = null;
     }
-    set numeric(on) { if (on) this.input.setAttribute('inputmode', 'numeric'); else this.input.removeAttribute('inputmode'); }
+    // numbers only: on a phone the app's own keypad (with ↵) types into the line, since the iPhone number pad has no Go key
+    set numeric(on) {
+      this.keypadMode = on && coarse;
+      this.input.readOnly = this.keypadMode;
+      if (this.keypadMode) this.input.setAttribute('inputmode', 'none');
+      else if (on) this.input.setAttribute('inputmode', 'numeric');
+      else this.input.removeAttribute('inputmode');
+    }
+    // a key from the app keypad (keypad mode only); returns true when used
+    pad(k) {
+      if (!this.keypadMode) return false;
+      if (k === 'Enter') { if (this.onEnter) this.onEnter(this.input.value); return true; }
+      if (this.waiting) return k === 'Backspace' || (k >= '0' && k <= '9');
+      if (k === 'Backspace') this.input.value = this.input.value.slice(0, -1);
+      else if (k >= '0' && k <= '9' && this.input.value.length < 2) this.input.value += k;
+      else return false;
+      this.input.className = '';
+      return true;
+    }
     visible(on) { this.box.style.display = on ? '' : 'none'; this.ans.style.display = on ? '' : 'none'; }
     clear() { this.items = []; this.strip.clear(); this.waiting = false; }
     get(i) { return this.items[i] || null; }
@@ -2895,7 +2913,10 @@
       this.asker.visible(run);
       this.big.style.display = s === 'done' ? '' : 'none';
       this.note.style.display = s === 'done' ? '' : 'none';
+      Shell.refreshKeypad();
     }
+    // phones, word -> number drill: the app keypad
+    wantsKeypad() { return (this.st === 'run' || this.st === 'wait') && this.asker.keypadMode; }
     showList() {
       clearInterval(this.tick);
       this.only('list');
@@ -2968,6 +2989,7 @@
     onBack() { if (this.st === 'list') return false; this.asker.input.blur(); this.showList(); return true; }
     key(k) {
       if (this.st === 'done' && (k === 'Enter' || k === ' ')) { this.startDrill(this.toWord); return true; }
+      if ((this.st === 'run' || this.st === 'wait') && this.asker.pad(k)) return true;
       if (this.st === 'run' || this.st === 'wait') { this.asker.input.focus(); return false; }
       return false;
     }
