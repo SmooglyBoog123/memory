@@ -74,9 +74,11 @@
     cards: { bg: '#F6F3ED', ink: '#1D1A16', para: '#4F4A42', mute: '#938B7F', faint: '#DCD6CA', glyph: '#E3CDB0', tile: '#EBE7DE', tilehot: '#E1DCD0', accent: '#8A5A24', accenthot: '#6E4619', home: '#F4EBDD' },
     num:   { bg: '#F1F6F2', ink: '#13201A', para: '#45554B', mute: '#7D9085', faint: '#CDDAD1', glyph: '#BFDCC9', tile: '#E2ECE5', tilehot: '#D6E3DA', accent: '#2E7D52', accenthot: '#22603E', home: '#DDEDE2' },
     geo:   { bg: '#F8F1F0', ink: '#26171A', para: '#56464A', mute: '#9A8588', faint: '#E5D3D3', glyph: '#EBC3C9', tile: '#F0E3E2', tilehot: '#E8D6D5', accent: '#A8324A', accenthot: '#8A2539', home: '#F4DEDE' },
+    elem:  { bg: '#F0F6F7', ink: '#122427', para: '#42585C', mute: '#7A9498', faint: '#CCDEE1', glyph: '#B5DCE2', tile: '#E0EDEF', tilehot: '#D3E5E8', accent: '#16808F', accenthot: '#106571', home: '#D6ECEF' },
+    words: { bg: '#F5F2F9', ink: '#1E1828', para: '#4F475E', mute: '#8C849B', faint: '#DAD3E5', glyph: '#D3C6E8', tile: '#EAE5F2', tilehot: '#DFD8EB', accent: '#6A44B0', accenthot: '#55348F', home: '#E7DEF3' },
     plain: { bg: '#F4F4F3', ink: '#17181B', para: '#4A4B50', mute: '#8C8D92', faint: '#D7D8DA', glyph: '#D5D6DA', tile: '#E9EAEB', tilehot: '#DFE0E3', accent: '#5A5F6E', accenthot: '#3C404C', home: '#F4F4F3' }
   };
-  const SIDES = ['pi', 'cards', 'num', 'geo'];          // home order: top left, top right, bottom left, bottom right
+  const SIDES = ['pi', 'cards', 'num', 'geo', 'elem', 'words'];   // keys 1-6; the home wheel places them (SLOT_SIDE)
   const OK = '#2E8F59', ERR = '#D2452D';
 
   function themeVars(node, name) { const t = THEMES[name]; for (const k in t) node.style.setProperty('--' + k, t[k]); }
@@ -96,7 +98,7 @@
     sv('path', { d: 'M6 50h88M13 28h74M13 72h74' }, s);
     return s;
   }
-  const SIGNS = ['π', '♠︎', '#', null];
+  const SIGNS = ['π', '♠︎', '#', null, 'Fe', 'Aa'];
   function sign(i, size) {
     if (i === 3) { const w = el('span'); w.appendChild(globe(size * 0.72)); w.style.display = 'flex'; w.style.alignItems = 'center'; return w; }
     const s = el('span', null, null, SIGNS[i]);
@@ -157,7 +159,8 @@
     },
     fix(d) {
       const def = { PiTest: [], PiUnlocked: 1, PiBest: {}, CardTest: {}, CardUnlocked: 1, CardBest: {}, PiPos: 0, PiStep: 1, CardSecs: 60,
-        NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {}, Satellite: false };
+        NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {}, Satellite: false,
+        ElemTest: {}, ElemUnlocked: 1, ElemBest: {}, WordTest: {}, WordUnlocked: 1, WordBest: {}, WordSecs: 120, MajorBest: {} };
       for (const k in def) if (d[k] == null) d[k] = def[k];
       if ([1, 5, 10, 100].indexOf(d.PiStep) < 0) d.PiStep = 1;
       if ([1, 5, 10, 100].indexOf(d.NumStep) < 0) d.NumStep = 1;
@@ -172,13 +175,15 @@
     },
     best(d, level, secs) { const k = String(level); if (d[k] == null || secs < d[k]) d[k] = secs; },
     getBest(d, level) { const v = d[String(level)]; return v == null ? null : v; },
-    reset(pi, cards, num, geo) {
+    reset(pi, cards, num, geo, elem, words) {
       try { localStorage.setItem('memory.p.' + this.current + '.bak', JSON.stringify(this.data)); } catch (e) { }
       const d = this.data;
       if (pi) { d.PiTest = []; d.PiUnlocked = 1; d.PiBest = {}; d.PiPos = 0; }
       if (cards) { d.CardTest = {}; d.CardUnlocked = 1; d.CardBest = {}; }
       if (num) { d.NumTest = {}; d.NumUnlocked = 1; d.NumBest = {}; }
       if (geo) d.GeoBest = {};
+      if (elem) { d.ElemTest = {}; d.ElemUnlocked = 1; d.ElemBest = {}; }
+      if (words) { d.WordTest = {}; d.WordUnlocked = 1; d.WordBest = {}; }
       this.save();
     }
   };
@@ -202,13 +207,10 @@
       themeVars(document.body, s.theme);
       if (!(s instanceof Home)) setPage(THEMES[s.theme].bg);
       this.back.classList.toggle('hidden', this.stack.length <= 1);
-      this.help.classList.toggle('hidden', s instanceof Help);
-      this.cog.classList.toggle('hidden', s instanceof Settings || s instanceof Profiles);
       if (!(s instanceof GeoScreen)) document.body.classList.remove('satmap');
-      this.help.classList.toggle('hidden', s instanceof Help || s instanceof Profiles);
+      // the name, settings and help: only on the home screen, so they never crowd the other screens
       this.who.textContent = Store.current;
-      // who is logged in: only on the home screen, so it never crowds the other screens' top bars
-      this.who.style.display = s instanceof Home ? '' : 'none';
+      for (const b of [this.who, this.cog, this.help]) b.style.display = s instanceof Home ? '' : 'none';
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       s.enter(first);
       this.applyTimer(s);
@@ -328,7 +330,10 @@
         place(b, x, y, size, op);
         keep.add(idx);
         if (d === 0) {
-          const ss = S * 0.3;
+          // the right answer under a wrong one shrinks to fit a narrow screen
+          let ss = S * 0.3;
+          const sw = textWidth(this.sub.textContent, ss);
+          if (sw > w * 0.92) ss *= w * 0.92 / sw;
           this.sub.style.fontSize = ss + 'px';
           this.sub.style.left = (cx - textWidth(this.sub.textContent, ss) / 2) + 'px';
           this.sub.style.top = (cy + S * 0.42) + 'px';
@@ -371,12 +376,32 @@
     set visible(v) { this.el.style.display = v ? '' : 'none'; }
   }
 
-  // ================================================================ home: four corners at a slanted cross
-  const U = [1, -0.07], V = [0.216, 1];
-  const SX = [-1, 1, -1, 1], SY = [-1, -1, 1, 1];
-  function solve(dx, dy) {
-    const det = U[0] * V[1] - U[1] * V[0];
-    return [(dx * V[1] - dy * V[0]) / det, (U[0] * dy - U[1] * dx) / det];
+  // ================================================================ home: six slices around a dial
+  // Slot k runs from wedge(k) to wedge(k + 1), clockwise from the top left. Angles are measured in a square
+  // stretched over the screen, so every slice gets a fair share of a wide (or tall) screen.
+  const WN = 6, TILT = -12 * Math.PI / 180, WSTEP = 2 * Math.PI / WN;
+  const SLOT_SIDE = [0, 1, 4, 3, 2, 5];   // π, ♠, Fe, 🌐, #, Aa
+  const wedge = k => TILT - 5 * Math.PI / 6 + WSTEP * k, wmid = k => wedge(k) + WSTEP / 2;
+  function slotOfAngle(a) {
+    let t = (a - wedge(0)) % (2 * Math.PI);
+    if (t < 0) t += 2 * Math.PI;
+    return Math.min(WN - 1, Math.floor(t / WSTEP));
+  }
+  // where the middle must go for slot q to fill the screen, as [cx, cy]
+  function fullWheel(q) {
+    const mx = Math.cos(wmid(q)), my = Math.sin(wmid(q));
+    for (let m = 0; m < 60; m += 0.02) {
+      const cx = 0.5 - mx * m, cy = 0.5 - my * m;
+      let all = true;
+      for (const [px, py] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const a = Math.atan2(py - cy, px - cx);
+        let t = (a - wedge(q)) % (2 * Math.PI);
+        if (t < 0) t += 2 * Math.PI;
+        if (slotOfAngle(a) !== q || Math.min(t, WSTEP - t) < 0.03) { all = false; break; }
+      }
+      if (all) return [cx, cy];
+    }
+    return [0.5, 0.5];
   }
 
   class Home extends Screen {
@@ -384,80 +409,103 @@
       super('plain');
       this.root.classList.add('home');
       this.svg = sv('svg', { class: 'quad' }, this.root);
-      this.polys = SIDES.map(() => sv('polygon', {}, this.svg));
+      this.polys = SLOT_SIDE.map(() => sv('polygon', {}, this.svg));
       this.cx = 0.5; this.cy = 0.5; this.lit = -1; this.lift = 0; this.open = -1; this.busy = false; this.hot = -1;
-      this.glyphs = SIDES.map((sd, i) => {
+      const big = innerWidth > 640 ? 100 : 62;
+      this.glyphs = SLOT_SIDE.map(side => {
         const g = el('div', 'hglyph', this.root);
-        themeVars(g, sd);
+        themeVars(g, SIDES[side]);
         g.style.color = 'var(--ink)';
-        g.appendChild(sign(i, 120));
+        g.style.fontSize = big + 'px';
+        g.appendChild(sign(side, big));
         return g;
       });
+      // the dial: a tap spins it; holding it down (or a right-click) opens the major system
+      this.dial = el('div', 'dial', this.root);
+      this.needle = el('div', 'needle', this.dial);
+      el('div', 'hub', this.dial);
+      this.angle = -90; this.paintNeedle();
+      let hold = 0;
+      const cancel = () => { clearTimeout(hold); hold = 0; };
+      this.dial.addEventListener('pointerdown', e => { e.stopPropagation(); cancel(); hold = setTimeout(() => { hold = 0; this.openMajor(); }, 550); });
+      this.dial.addEventListener('pointerup', e => { e.stopPropagation(); if (hold) { cancel(); this.spin(); } });
+      this.dial.addEventListener('pointerleave', cancel);
+      this.dial.addEventListener('pointercancel', cancel);
+      this.dial.addEventListener('click', e => e.stopPropagation());
+      this.dial.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); cancel(); this.openMajor(); });
       new ResizeObserver(() => { this.draw(); this.placeGlyphs(); }).observe(this.root);
-      this.root.addEventListener('pointermove', e => { if (canHover) this.setHot(this.busy ? -1 : this.cornerAt(e)); });
-      this.root.addEventListener('pointerleave', () => this.setHot(-1));
-      this.root.addEventListener('click', e => this.openCorner(this.cornerAt(e)));
+      this.root.addEventListener('pointermove', e => { if (canHover && !this.busy) this.setHot(this.dial.contains(e.target) ? -1 : this.slotAt(e)); });
+      this.root.addEventListener('pointerleave', () => { if (!this.busy) this.setHot(-1); });
+      this.root.addEventListener('click', e => this.openSlot(this.slotAt(e)));
     }
     size() { return [this.root.clientWidth || 1, this.root.clientHeight || 1]; }
-    cornerAt(e) {
+    slotAt(e) {
       const r = this.root.getBoundingClientRect(), [w, h] = this.size();
-      const ab = solve(e.clientX - r.left - this.cx * w, e.clientY - r.top - this.cy * h);
-      return (ab[0] < 0 ? 0 : 1) + (ab[1] < 0 ? 0 : 2);
-    }
-    full(q) {
-      const [w, h] = this.size();
-      const dir = [-(SX[q] * U[0] + SY[q] * V[0]), -(SX[q] * U[1] + SY[q] * V[1])];
-      for (let m = 0; m < 20; m += 0.02) {
-        const c = [w / 2 + dir[0] * m * (w + h), h / 2 + dir[1] * m * (w + h)];
-        let all = true;
-        for (const p of [[0, 0], [w, 0], [0, h], [w, h]]) {
-          const ab = solve(p[0] - c[0], p[1] - c[1]);
-          if (ab[0] * SX[q] < 20 || ab[1] * SY[q] < 20) { all = false; break; }
-        }
-        if (all) return [c[0] / w, c[1] / h];
-      }
-      return [0.5, 0.5];
+      return slotOfAngle(Math.atan2((e.clientY - r.top) / h - this.cy, (e.clientX - r.left) / w - this.cx));
     }
     draw() {
-      const [w, h] = this.size();
-      const c = [this.cx * w, this.cy * h], L = 8 * (w + h);
+      const [w, h] = this.size(), c = [this.cx * w, this.cy * h], L = 200;
       this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-      for (let q = 0; q < 4; q++) {
-        const u = [U[0] * SX[q] * L, U[1] * SX[q] * L], v = [V[0] * SY[q] * L, V[1] * SY[q] * L];
-        const pts = [c, [c[0] + u[0], c[1] + u[1]], [c[0] + u[0] + v[0], c[1] + u[1] + v[1]], [c[0] + v[0], c[1] + v[1]]];
+      for (let q = 0; q < WN; q++) {
+        const pts = [c];
+        for (let s = 0; s <= 2; s++) { const a = wedge(q) + WSTEP * s / 2; pts.push([c[0] + Math.cos(a) * w * L, c[1] + Math.sin(a) * h * L]); }
         this.polys[q].setAttribute('points', pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
-        const th = THEMES[SIDES[q]];
+        const th = THEMES[SIDES[SLOT_SIDE[q]]];
         this.polys[q].setAttribute('fill', q === this.lit && this.lift > 0 ? mix(th.home, th.bg, this.lift) : th.home);
       }
     }
+    signAt(q) { const [w, h] = this.size(), a = wmid(q); return [w / 2 + Math.cos(a) * w * 0.31, h / 2 + Math.sin(a) * h * 0.33]; }
     placeGlyphs() {
-      const [w, h] = this.size();
-      const small = w < 640;
-      for (let q = 0; q < 4; q++) {
-        const g = this.glyphs[q];
-        const x = w / 2 + SX[q] * Math.min(230, w * (small ? 0.25 : 0.18)), y = h / 2 + SY[q] * Math.min(170, h * (small ? 0.24 : 0.22));
+      for (let q = 0; q < WN; q++) {
+        const g = this.glyphs[q], [x, y] = this.signAt(q);
         g.style.left = (x - g.offsetWidth / 2) + 'px';
         g.style.top = (y - g.offsetHeight / 2 - 8) + 'px';
       }
     }
+    paintNeedle() { this.needle.style.transform = 'rotate(' + this.angle + 'deg)'; }
     setHot(q) {
       if (q === this.hot) return;
       if (this.hot >= 0) this.glyphs[this.hot].style.color = 'var(--ink)';
       this.hot = q;
       if (q >= 0) this.glyphs[q].style.color = 'var(--accent)';
     }
-    openCorner(q) {
+    // the needle spins and slows down on a random side, which then opens
+    spin() {
+      if (this.busy) return;
+      this.busy = true;
+      const q = Math.floor(Math.random() * WN), [w, h] = this.size(), [x, y] = this.signAt(q);
+      const target = Math.atan2(y - h / 2, x - w / 2) * 180 / Math.PI;
+      const from = this.angle % 360, to = from + 360 * 3 + (((target - from) % 360) + 360) % 360;
+      const t0 = performance.now(), ms = 1700;
+      const step = t => {
+        const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 4);
+        this.angle = from + (to - from) * e;
+        this.paintNeedle();
+        // light up each side as the needle passes it
+        const r = this.angle * Math.PI / 180;
+        this.setHot(slotOfAngle(Math.atan2(Math.sin(r) * 200 / h, Math.cos(r) * 200 / w)));
+        if (p < 1) { requestAnimationFrame(step); return; }
+        this.angle = to % 360;
+        this.setHot(q);
+        setTimeout(() => { this.busy = false; if (Shell.current === this) this.openSlot(q); }, 300);
+      };
+      requestAnimationFrame(step);
+    }
+    openMajor() { if (!this.busy) Shell.go(new MajorScreen()); }
+    // the chosen slice grows across the screen, then its menu drifts in from that side
+    openSlot(q) {
       if (this.busy || q < 0) return;
       this.open = q; this.busy = true;
       this.setHot(-1);
-      const to = this.full(q), from = [this.cx, this.cy];
+      const to = fullWheel(q), from = [this.cx, this.cy];
       this.glyphs.forEach((g, i) => { g.style.transition = 'color .15s, opacity ' + (i === q ? '.32s' : '.16s'); g.style.opacity = 0; });
+      this.dial.style.opacity = 0;
       tween(420, p => { this.cx = from[0] + (to[0] - from[0]) * p; this.cy = from[1] + (to[1] - from[1]) * p; this.draw(); }, () => {
         this.busy = false;
         if (Shell.current !== this) return;
-        setPage(THEMES[SIDES[q]].home, true);
-        const m = q === 0 ? Menus.pi() : q === 1 ? Menus.cards() : q === 2 ? Menus.num() : new GeoScreen();
-        m.slide = [SX[q], SY[q]];
+        setPage(THEMES[SIDES[SLOT_SIDE[q]]].home, true);
+        const m = Menus.forSide(SLOT_SIDE[q]);
+        m.slide = [Math.cos(wmid(q)), Math.sin(wmid(q))];
         Shell.go(m);
       });
     }
@@ -466,11 +514,16 @@
       this.lit = this.open; this.open = -1;
       const from = [this.cx, this.cy];
       this.glyphs.forEach(g => { g.style.transition = 'color .15s, opacity .42s'; g.style.opacity = 1; });
+      this.dial.style.opacity = 1;
       tween(420, p => { this.cx = from[0] + (0.5 - from[0]) * p; this.cy = from[1] + (0.5 - from[1]) * p; this.lift = 1 - p; this.draw(); });
     }
+    // 1-6 open the sides in SIDES order; Space or Enter spins; M opens the major system
     key(k) {
-      if (k >= '1' && k <= '4') { this.openCorner(+k - 1); return true; }
-      return this.busy;
+      if (this.busy) return true;
+      if (k >= '1' && k <= '6') { this.openSlot(SLOT_SIDE.indexOf(+k - 1)); return true; }
+      if (k === 'Enter' || k === ' ') { this.spin(); return true; }
+      if (k === 'm' || k === 'M') { this.openMajor(); return true; }
+      return false;
     }
   }
 
@@ -495,14 +548,27 @@
   const Menus = {
     pi() { return new Menu('pi', 0, ['explore', 'test', 'levels'], [() => Shell.go(Menus.piExplore()), () => Shell.go(new PiTest()), () => Shell.go(Menus.piLevels())]); },
     cards() { return new Menu('cards', 1, ['test', 'levels'], [() => Shell.go(new CardRun(0)), () => Shell.go(Menus.cardLevels())]); },
-    num() { return new Menu('num', 2, ['explore', 'test', 'levels'], [() => Shell.go(Menus.numExplore()), () => Shell.go(new NumRun(0)), () => Shell.go(Menus.numLevels())]); },
+    num() { return new Menu('num', 2, ['test', 'levels'], [() => Shell.go(new NumRun(0)), () => Shell.go(Menus.numLevels())]); },
+    // the menu for a side (index in SIDES)
+    forSide(i) { return [Menus.pi, Menus.cards, Menus.num, () => new GeoScreen(), Menus.elem, Menus.words][i](); },
+    elem() { return new Menu('elem', 4, ['explore', 'test', 'levels'], [() => Shell.go(new ElemExplore()), () => Shell.go(Menus.elemTests()), () => Shell.go(Menus.elemLevels())]); },
+    elemTests() {
+      const modes = ['number', 'symbol', 'name', 'click'];
+      return new Menu('elem', 4, modes, modes.map(m => () => Shell.go(new ElemQuiz(m, 0))));
+    },
+    elemLevels() {
+      const d = Store.data;
+      return new LevelGrid('elem', () => Atoms.levelCount, () => d.ElemUnlocked, n => Atoms.label(n), n => Store.getBest(d.ElemBest, n), n => Shell.go(new ElemQuiz(null, n)));
+    },
+    words() { return new Menu('words', 5, ['test', 'levels'], [() => Shell.go(new WordRun(0)), () => Shell.go(Menus.wordLevels())]); },
+    wordLevels() {
+      const d = Store.data;
+      return new LevelGrid('words', () => Words.levels.length, () => d.WordUnlocked,
+        n => Words.levels[n - 1][0] + '  ·  ' + clock(Words.levels[n - 1][1]), n => Store.getBest(d.WordBest, n), n => Shell.go(new WordRun(n)));
+    },
     piExplore() {
       const d = Store.data;
       return new DigitExplore('pi', { text: '3', color: 'var(--ink)' }, Data.pi, () => d.PiPos, v => { d.PiPos = v; }, () => d.PiStep, v => { d.PiStep = v; });
-    },
-    numExplore() {
-      const d = Store.data;
-      return new DigitExplore('num', null, randomDigits(10000), () => 1, () => { }, () => d.NumStep, v => { d.NumStep = v; });
     },
     piLevels() {
       const d = Store.data;
@@ -525,7 +591,7 @@
       super(theme);
       const box = el('div', 'helptext', this.root);
       const inner = el('div', 'in', box);
-      const signs = ['π', '♠', '#', '🌐'];
+      const signs = ['π', '♠', '#', '🌐', 'Fe', 'Aa'];
       for (const raw of (Data.help || '').split(/\r?\n/)) {
         const line = raw.trimEnd();
         if (!line) continue;
@@ -689,21 +755,23 @@
         return;
       }
       if (this.stage === 3) { const w = word('done', row, null); w.style.color = OK; return; }
-      for (let i = 0; i < 5; i++) {
+      const n = SIDES.length;
+      for (let i = 0; i <= n; i++) {
         if (this.stage === 2 && i === this.armed) {
           const w = word('sure?', row, () => this.confirm());
           w.style.color = ERR;
           continue;
         }
-        const w = word(i < 4 ? '' : 'all', row, () => this.arm(i), i < 4 ? SIDES[i] : null);
-        if (i < 4) { w.appendChild(sign(i, 34)); w.style.fontWeight = 500; w.style.display = 'flex'; w.style.alignItems = 'center'; }
+        const w = word(i < n ? '' : 'all', row, () => this.arm(i), i < n ? SIDES[i] : null);
+        w.classList.add('rs');
+        if (i < n) { w.appendChild(sign(i, 34)); w.style.fontWeight = 500; w.style.display = 'flex'; w.style.alignItems = 'center'; }
         if (this.stage === 2) w.style.color = 'var(--faint)';
       }
     }
     confirm() {
       if (this.stage !== 2) return;
-      const a = this.armed, all = a === 4;
-      Store.reset(all || a === 0, all || a === 1, all || a === 2, all || a === 3);
+      const a = this.armed, all = a === SIDES.length;
+      Store.reset(all || a === 0, all || a === 1, all || a === 2, all || a === 3, all || a === 4, all || a === 5);
       this.to(3);
       this.timerId = setTimeout(() => this.to(0), 1100);
     }
@@ -713,7 +781,7 @@
       if (k === 'Escape' && (this.stage === 1 || this.stage === 2)) { this.to(this.stage - 1); return true; }
       if (this.stage === 0 && (k === '1' || k === 'Enter' || k === ' ')) { this.to(1); return true; }
       if (this.stage === 0 && k === '2') { this.toggleSat(); return true; }
-      if ((this.stage === 1 || this.stage === 2) && k >= '1' && k <= '5') { this.arm(+k - 1); return true; }
+      if ((this.stage === 1 || this.stage === 2) && k >= '1' && k <= '7') { this.arm(+k - 1); return true; }
       if (this.stage === 2 && k === 'Enter') { this.confirm(); return true; }
       return false;
     }
@@ -1084,12 +1152,19 @@
       this.list.show(this.scores, -1, null);
       this.setTimer(clock(this.seconds), null);
     }
+    // stripResult: this run ends like the PI test (the strip stays, with the wrong one struck through)
+    get stripResult() { return false; }
     showList(on) {
       this.list.visible = on;
-      if (on && this.st === 'result' && innerWidth <= 640) this.result.appendChild(this.list.el);
+      const strip = this.stripResult;
+      if (on && this.st === 'result' && innerWidth <= 640 && !strip) this.result.appendChild(this.list.el);
       else if (this.list.el.parentNode !== this.root) this.root.appendChild(this.list.el);
       this.result.classList.toggle('withlist', on && this.st === 'result');
+      // phones: the strip moves up above the top 10
+      this.root.classList.toggle('listing', strip && on && this.st === 'result');
     }
+    // a tap anywhere after a run that ended like the PI test: go again
+    tapAfter() { this.root.addEventListener('click', () => { if (this.st === 'result' && this.stripResult) this.afterResult(); }); }
     beginMemoClock() {
       this.start = secsNow();
       clearInterval(this.tick);
@@ -1153,20 +1228,25 @@
         // computer: small whole cards; phone: the top corner of each card, like a fanned hand, so 13 rows fit
         const cell = el('div', 'c ' + (portrait ? 'crop' : 'pic'), this.grid);
         const im = el('img', null, cell); im.src = CardArt.get(c); im.alt = Deck.name(c);
-        cell.addEventListener('click', () => this.pick(c));
+        cell.addEventListener('click', e => { e.stopPropagation(); this.pick(c); });
         this.cells[c] = cell;
       }
       this.done = el('div', 'done', this.gridBox, '✓');
-      this.done.addEventListener('click', () => this.submit());
+      this.done.addEventListener('click', e => { e.stopPropagation(); this.submit(); });
       this.root.insertBefore(this.result, null);
+      this.wrong = null;
+      this.tapAfter();
     }
+    // the test (not a level) ends on the first wrong card, like the PI test
+    get stripResult() { return this.level === 0; }
     only(s) {
       this.st = s;
-      this.stripBox.style.display = s === 'memo' || s === 'recall' ? '' : 'none';
+      const stripRes = s === 'result' && this.stripResult;
+      this.stripBox.style.display = s === 'memo' || s === 'recall' || stripRes ? '' : 'none';
       this.stripBox.style.bottom = s === 'recall' ? (this.gridBox.offsetHeight + 60) + 'px' : '0';
       this.gridBox.style.display = s === 'recall' ? '' : 'none';
       if (s === 'recall') this.stripBox.style.bottom = (this.gridBox.offsetHeight + 60) + 'px';
-      this.result.style.display = s === 'result' ? '' : 'none';
+      this.result.style.display = s === 'result' && !stripRes ? '' : 'none';
       this.play.style.display = s === 'ready' ? '' : 'none';
       this.showList(this.level === 0 && (s === 'ready' || s === 'result'));
     }
@@ -1180,7 +1260,10 @@
     }
     timerClickOn() { Shell.applyTimer(this); }
     memoItem(i) { return i >= 0 && i < this.count ? Deck.item(this.deck[i]) : null; }
-    pickItem(i) { return i >= 0 && i < this.picks.length ? Deck.item(this.picks[i]) : null; }
+    pickItem(i) {
+      if (i === this.picks.length && this.wrong) return this.wrong;
+      return i >= 0 && i < this.picks.length ? Deck.item(this.picks[i]) : null;
+    }
     startMemo() {
       this.deck = Deck.shuffled();
       this.cur = 0; this.maxSeen = 0; this.picks = [];
@@ -1198,11 +1281,19 @@
       this.only('recall');
       this.strip.clear();
       this.strip.max = 130;
-      this.picks = []; this.pendingRank = -1;
+      this.picks = []; this.pendingRank = -1; this.wrong = null;
       for (const c of this.cells) c.classList.remove('used');
     }
     pick(c) {
       if (this.st !== 'recall' || this.picks.indexOf(c) >= 0) return;
+      // test: the first wrong card ends it, struck through in red with the right card in green under it
+      if (this.level === 0 && c !== this.deck[this.picks.length]) {
+        this.wrong = { text: Deck.name(c), color: ERR, bad: true };
+        this.strip.sub.textContent = Deck.name(this.deck[this.picks.length]);
+        this.strip.show(i => this.pickItem(i), this.picks.length, true);
+        this.submit();
+        return;
+      }
       this.picks.push(c);
       this.cells[c].classList.add('used');
       this.strip.show(i => this.pickItem(i), this.picks.length - 1, true);
@@ -1218,7 +1309,7 @@
       if (this.st !== 'recall') return;
       let score = 0;
       while (score < this.picks.length && score < this.count && this.picks[score] === this.deck[score]) score++;
-      const shown = this.level > 0 ? this.count : Math.max(this.maxSeen + 1, this.picks.length);
+      const shown = this.level > 0 ? this.count : 0;   // the test shows no review: it ended on the wrong card
       this.review.className = 'review';
       this.review.innerHTML = '';
       for (let i = 0; i < shown; i++) {
@@ -1282,14 +1373,18 @@
       this.root.appendChild(this.play);
       this.root.appendChild(this.list.el);
       this.root.addEventListener('wheel', e => { if (this.st !== 'memo') return; if (e.deltaY > 0) this.b.next(); else if (e.deltaY < 0) this.b.prev(); }, { passive: true });
+      this.wrong = null;
+      this.tapAfter();
     }
+    // like the PI test: the first wrong digit ends it
+    get stripResult() { return true; }
     wantsKeypad() { return this.st === 'recall'; }
     only(s) {
       this.st = s;
       this.b.view.style.display = s === 'memo' ? '' : 'none';
       this.b.tabs.style.display = s === 'memo' ? '' : 'none';
-      this.recallBox.style.display = s === 'recall' ? '' : 'none';
-      this.result.style.display = s === 'result' ? '' : 'none';
+      this.recallBox.style.display = s === 'recall' || s === 'result' ? '' : 'none';
+      this.result.style.display = 'none';
       this.play.style.display = s === 'ready' ? '' : 'none';
       this.showList(this.level === 0 && (s === 'ready' || s === 'result'));
       Shell.refreshKeypad();
@@ -1314,11 +1409,22 @@
       this.stopMemoClock();
       this.only('recall');
       this.recall.clear();
-      this.typed = [];
+      this.typed = []; this.wrong = null;
     }
-    typedItem(i) { return i >= 0 && i < this.typed.length ? digitItem(this.typed[i]) : null; }
+    typedItem(i) {
+      if (i === this.typed.length && this.wrong) return { text: this.wrong, color: ERR, bad: true };
+      return i >= 0 && i < this.typed.length ? digitItem(this.typed[i]) : null;
+    }
     type(c) {
       if (this.st !== 'recall' || this.typed.length >= this.count) return;
+      // the first wrong digit ends the test, struck through in red with the right digit in green under it
+      if (c !== this.digits[this.typed.length]) {
+        this.wrong = c;
+        this.recall.sub.textContent = this.digits[this.typed.length];
+        this.recall.show(i => this.typedItem(i), this.typed.length, true);
+        this.submit();
+        return;
+      }
       this.typed.push(c);
       this.recall.show(i => this.typedItem(i), this.typed.length - 1, true);
       if (this.level > 0 && this.typed.length >= this.count) this.submit();
@@ -1330,21 +1436,8 @@
     }
     submit() {
       if (this.st !== 'recall') return;
-      let score = 0;
-      while (score < this.typed.length && score < this.count && this.typed[score] === this.digits[score]) score++;
-      let shown = this.level > 0 ? this.count : Math.max(1, this.maxSeen, this.typed.length);
-      shown = Math.min(shown, this.count);
-      // the real digits in rows of 10; a missed digit gets a red background with yours under it
-      this.review.className = 'review digits';
-      this.review.innerHTML = '';
-      for (let i = 0; i < shown; i++) {
-        if (i > 0 && i % 10 === 0) el('div', 'brk' + (i % 50 === 0 ? ' sp' : ''), this.review);
-        const mine = i < this.typed.length ? this.typed[i] : '', ok = mine === this.digits[i];
-        const cell = el('div', 'cell' + (ok ? '' : ' bad') + (i % 10 === 5 ? ' g' : ''), this.review);
-        el('div', 'a', cell, this.digits[i]);
-        const p = el('div', 'p', cell, ok ? '' : mine || '–');
-        if (!ok && mine) p.style.textDecoration = 'line-through';
-      }
+      // every digit so far is right (a wrong one ends the test at once)
+      const score = this.typed.length;
       this.st = 'result';
       this.finishResult(score, this.count);
       this.only('result');
@@ -2164,6 +2257,722 @@
 
   GeoScreen.clips = 0;
 
+  // ================================================================ questions and answers (periodic table, 00-99)
+  // The question big in the middle (earlier ones shrink to the left, green or red) and an answer line.
+  // A wrong answer shows the right one in green under the question; Enter goes on.
+  class Asker {
+    constructor(root) {
+      this.box = el('div', 'qstrip', root);
+      this.strip = new Strip(this.box);
+      this.strip.max = 150;
+      this.ans = el('div', 'qans', root);
+      this.input = el('input', null, this.ans);
+      for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'none'], ['spellcheck', 'false'], ['enterkeyhint', 'go']]) this.input.setAttribute(k, v);
+      this.input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (this.onEnter) this.onEnter(this.input.value); } });
+      this.input.addEventListener('input', () => { if (!this.waiting) this.input.className = ''; });
+      this.items = []; this.waiting = false; this.onEnter = null;
+    }
+    set numeric(on) { if (on) this.input.setAttribute('inputmode', 'numeric'); else this.input.removeAttribute('inputmode'); }
+    visible(on) { this.box.style.display = on ? '' : 'none'; this.ans.style.display = on ? '' : 'none'; }
+    clear() { this.items = []; this.strip.clear(); this.waiting = false; }
+    get(i) { return this.items[i] || null; }
+    ask(text) {
+      this.items.push({ text, color: 'var(--ink)' });
+      this.strip.sub.textContent = '';
+      this.strip.show(i => this.get(i), this.items.length - 1, true);
+      this.input.value = ''; this.input.className = ''; this.waiting = false;
+      this.input.focus();
+    }
+    mark(ok, answer) {
+      const n = this.items.length - 1;
+      this.items[n] = { text: this.items[n].text, color: ok ? OK : ERR };
+      if (!ok) {
+        this.strip.sub.textContent = answer;
+        this.waiting = true;
+        this.input.className = 'bad' + (this.input.value ? ' struck' : '');
+      }
+      this.strip.show(i => this.get(i), n, false);
+    }
+  }
+
+  // ================================================================ periodic table
+  const Atoms = {
+    // number order. Family: a alkali metal, e alkaline earth, t transition metal, p other metal,
+    // m metalloid, n nonmetal, h halogen, g noble gas, l lanthanide, c actinide.
+    // Masses in [ ] are the mass number of the longest-lived form.
+    data: 'H Hydrogen 1.008 n;He Helium 4.0026 g;Li Lithium 6.94 a;Be Beryllium 9.0122 e;B Boron 10.81 m;' +
+      'C Carbon 12.011 n;N Nitrogen 14.007 n;O Oxygen 15.999 n;F Fluorine 18.998 h;Ne Neon 20.180 g;' +
+      'Na Sodium 22.990 a;Mg Magnesium 24.305 e;Al Aluminum 26.982 p;Si Silicon 28.085 m;P Phosphorus 30.974 n;' +
+      'S Sulfur 32.06 n;Cl Chlorine 35.45 h;Ar Argon 39.95 g;K Potassium 39.098 a;Ca Calcium 40.078 e;' +
+      'Sc Scandium 44.956 t;Ti Titanium 47.867 t;V Vanadium 50.942 t;Cr Chromium 51.996 t;Mn Manganese 54.938 t;' +
+      'Fe Iron 55.845 t;Co Cobalt 58.933 t;Ni Nickel 58.693 t;Cu Copper 63.546 t;Zn Zinc 65.38 t;' +
+      'Ga Gallium 69.723 p;Ge Germanium 72.630 m;As Arsenic 74.922 m;Se Selenium 78.971 n;Br Bromine 79.904 h;' +
+      'Kr Krypton 83.798 g;Rb Rubidium 85.468 a;Sr Strontium 87.62 e;Y Yttrium 88.906 t;Zr Zirconium 91.224 t;' +
+      'Nb Niobium 92.906 t;Mo Molybdenum 95.95 t;Tc Technetium [98] t;Ru Ruthenium 101.07 t;Rh Rhodium 102.91 t;' +
+      'Pd Palladium 106.42 t;Ag Silver 107.87 t;Cd Cadmium 112.41 t;In Indium 114.82 p;Sn Tin 118.71 p;' +
+      'Sb Antimony 121.76 m;Te Tellurium 127.60 m;I Iodine 126.90 h;Xe Xenon 131.29 g;Cs Cesium 132.91 a;' +
+      'Ba Barium 137.33 e;La Lanthanum 138.91 l;Ce Cerium 140.12 l;Pr Praseodymium 140.91 l;Nd Neodymium 144.24 l;' +
+      'Pm Promethium [145] l;Sm Samarium 150.36 l;Eu Europium 151.96 l;Gd Gadolinium 157.25 l;Tb Terbium 158.93 l;' +
+      'Dy Dysprosium 162.50 l;Ho Holmium 164.93 l;Er Erbium 167.26 l;Tm Thulium 168.93 l;Yb Ytterbium 173.05 l;' +
+      'Lu Lutetium 174.97 l;Hf Hafnium 178.49 t;Ta Tantalum 180.95 t;W Tungsten 183.84 t;Re Rhenium 186.21 t;' +
+      'Os Osmium 190.23 t;Ir Iridium 192.22 t;Pt Platinum 195.08 t;Au Gold 196.97 t;Hg Mercury 200.59 t;' +
+      'Tl Thallium 204.38 p;Pb Lead 207.2 p;Bi Bismuth 208.98 p;Po Polonium [209] p;At Astatine [210] h;' +
+      'Rn Radon [222] g;Fr Francium [223] a;Ra Radium [226] e;Ac Actinium [227] c;Th Thorium 232.04 c;' +
+      'Pa Protactinium 231.04 c;U Uranium 238.03 c;Np Neptunium [237] c;Pu Plutonium [244] c;Am Americium [243] c;' +
+      'Cm Curium [247] c;Bk Berkelium [247] c;Cf Californium [251] c;Es Einsteinium [252] c;Fm Fermium [257] c;' +
+      'Md Mendelevium [258] c;No Nobelium [259] c;Lr Lawrencium [266] c;Rf Rutherfordium [267] t;Db Dubnium [268] t;' +
+      'Sg Seaborgium [269] t;Bh Bohrium [270] t;Hs Hassium [269] t;Mt Meitnerium [278] t;Ds Darmstadtium [281] t;' +
+      'Rg Roentgenium [282] t;Cn Copernicium [285] t;Nh Nihonium [286] p;Fl Flerovium [289] p;Mc Moscovium [290] p;' +
+      'Lv Livermorium [293] p;Ts Tennessine [294] h;Og Oganesson [294] g',
+    cats: 'aetpmnhglc',
+    // light family colors, in the order of cats
+    colors: ['#F4D6D0', '#F5E4CB', '#E3E8EE', '#DCE9E0', '#E3EDD2', '#D3ECEF', '#D8E3F5', '#E5DCF3', '#F4DFEB', '#ECE2D6'],
+    right: '#AEDBB9', wrong: '#F0C0B6',
+    all: [],
+    load() {
+      this.all = this.data.split(';').map((p, i) => {
+        const f = p.split(' ');
+        const a = { z: i + 1, sym: f[0], name: f[1], mass: f[2], cat: this.cats.indexOf(f[3]), alts: [] };
+        this.place(a);
+        return a;
+      });
+      this.all[12].alts = ['Aluminium']; this.all[15].alts = ['Sulphur']; this.all[54].alts = ['Caesium'];
+    },
+    // where an element sits in the usual 18-column table
+    place(a) {
+      const z = a.z;
+      if (z === 1) { a.col = 1; a.row = 0; }
+      else if (z === 2) { a.col = 18; a.row = 0; }
+      else if (z <= 10) { a.row = 1; a.col = z <= 4 ? z - 2 : z + 8; }
+      else if (z <= 18) { a.row = 2; a.col = z <= 12 ? z - 10 : z; }
+      else if (z <= 36) { a.row = 3; a.col = z - 18; }
+      else if (z <= 54) { a.row = 4; a.col = z - 36; }
+      else if (z <= 86) {
+        if (z <= 56) { a.row = 5; a.col = z - 54; }
+        else if (z <= 71) { a.row = 7.45; a.col = z - 54; }
+        else { a.row = 5; a.col = z - 68; }
+      } else {
+        if (z <= 88) { a.row = 6; a.col = z - 86; }
+        else if (z <= 103) { a.row = 8.45; a.col = z - 86; }
+        else { a.row = 6; a.col = z - 100; }
+      }
+    },
+    isName(a, t) { t = Geo.norm(t); return !!t && (Geo.norm(a.name) === t || a.alts.some(x => Geo.norm(x) === t)); },
+    isSym(a, t) { t = Geo.norm(t); return !!t && Geo.norm(a.sym) === t; },
+    // levels: groups of 5 in number order, an exam after every 3 groups
+    get groups() { return Math.ceil(this.all.length / 5); },
+    get levelCount() { return Math.ceil(this.groups / 3) * 4; },
+    isExam(n) { return n % 4 === 0; },
+    levelAtoms(n) {
+      const block = Math.floor((n - 1) / 4), pos = (n - 1) % 4;
+      if (pos === 3) return this.all.slice(0, Math.min(this.all.length, (block * 3 + 3) * 5));
+      const g = block * 3 + pos;
+      return this.all.slice(g * 5, g * 5 + 5);
+    },
+    label(n) {
+      if (this.isExam(n)) return 'exam';
+      const a = this.levelAtoms(n);
+      return a.length ? a[0].sym + ' – ' + a[a.length - 1].sym : '';
+    }
+  };
+  Atoms.load();
+
+  // one element as a tile (study screens): number, symbol, name, mass
+  function atomTile(a, size, parent) {
+    const t = el('div', 'atile', parent);
+    t.style.width = t.style.height = size + 'px';
+    t.style.fontSize = size + 'px';
+    t.style.background = Atoms.colors[a.cat];
+    el('span', 'z', t, a.z); el('span', 's', t, a.sym); el('span', 'n', t, a.name); el('span', 'm', t, a.mass);
+    return t;
+  }
+
+  // The whole table, drawn in SVG so it stays sharp when zoomed. Drag to move, pinch or wheel to zoom.
+  class TableView {
+    constructor(parent, pad, blank) {
+      this.svg = sv('svg', { class: 'ptable' }, parent);
+      this.cam = sv('g', {}, this.svg);
+      this.pad = pad; this.blank = blank;
+      this.tiles = new Map(); this.marks = new Map();
+      this.z = 1; this.px = 0; this.py = 0;
+      this.ptrs = new Map(); this.gesture = null; this.pinch = null; this.justMoved = false; this.hot = null;
+      this.onHover = null; this.onPick = null;
+      this.svg.addEventListener('pointerdown', e => this.down(e));
+      this.svg.addEventListener('pointermove', e => this.drag(e));
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.svg.addEventListener(t, e => this.up(e));
+      this.svg.addEventListener('wheel', e => {
+        e.preventDefault();
+        const r = this.svg.getBoundingClientRect();
+        this.zoomAt(e.clientX - r.left, e.clientY - r.top, this.z * Math.exp(-e.deltaY * 0.0015));
+      }, { passive: false });
+      this.size = [0, 0];
+      new ResizeObserver(() => {
+        const w = this.svg.clientWidth, h = this.svg.clientHeight;
+        if (!w || !h || (w === this.size[0] && h === this.size[1])) return;
+        this.size = [w, h];
+        this.build();
+      }).observe(this.svg);
+    }
+    build() {
+      const w = this.svg.clientWidth, h = this.svg.clientHeight;
+      if (w < 40 || h < 40) return;
+      this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      this.cam.innerHTML = '';
+      this.tiles.clear(); this.hot = null;
+      const p = this.pad(), aw = Math.max(10, w - p[1] - p[3]), ah = Math.max(10, h - p[0] - p[2]);
+      const s = Math.min(aw / 18, ah / 9.45), x0 = p[3] + (aw - s * 18) / 2, y0 = p[0] + (ah - s * 9.45) / 2;
+      const gap = Math.max(1.5, s * 0.06), t = s - gap;
+      // where the two rows underneath belong
+      for (const r of [5, 6]) sv('rect', { x: x0 + 2 * s + gap / 2, y: y0 + r * s + gap / 2, width: t, height: t, rx: s * 0.09, fill: 'none', stroke: 'var(--faint)', 'stroke-width': 1 }, this.cam);
+      for (const a of Atoms.all) {
+        const g = sv('g', { class: 'pt', transform: 'translate(' + (x0 + (a.col - 1) * s + gap / 2).toFixed(2) + ' ' + (y0 + a.row * s + gap / 2).toFixed(2) + ')' }, this.cam);
+        const rect = sv('rect', { width: t, height: t, rx: s * 0.09, fill: Atoms.colors[a.cat] }, g);
+        const full = sv('g', { class: 'full' }, g);
+        const txt = (x, y, size, str, cls) => { const e = sv('text', { x, y, 'font-size': size, class: cls }, full); e.textContent = str; return e; };
+        txt(t * 0.08, t * 0.19, t * 0.15, a.z, 'z');
+        txt(t / 2, t * 0.52, t * 0.36, a.sym, 's');
+        const name = txt(t / 2, t * 0.73, t * 0.125, a.name, 'n');
+        const nw = textWidth(a.name, t * 0.125) * 0.92;
+        if (nw > t * 0.9) { name.setAttribute('textLength', t * 0.88); name.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+        txt(t / 2, t * 0.9, t * 0.105, a.mass, 'm');
+        const only = sv('text', { x: t / 2, y: t * 0.64, 'font-size': t * 0.4, class: 's only' }, g);
+        only.textContent = a.sym;
+        full.style.display = this.blank ? 'none' : '';
+        only.style.display = 'none';
+        const tile = { a, g, rect, only };
+        g.addEventListener('pointerenter', () => { if (canHover) this.setHot(tile); });
+        g.addEventListener('click', e => {
+          e.stopPropagation();
+          if (this.justMoved) return;
+          if (!canHover) this.setHot(tile);   // phones: a tap shows its name
+          if (this.onPick) this.onPick(a);
+        });
+        this.tiles.set(a.z, tile);
+        const m = this.marks.get(a.z);
+        if (m) this.paintMark(tile, m === 1);
+      }
+      this.setCam(1, 0, 0);
+      // phones: the whole table is too small to read, so start zoomed in to readable tiles, at the left edge
+      const z0 = Math.min(this.maxZ, 46 / s);
+      if (coarse && z0 > 1.05) this.clampCam(z0, 6 - x0 * z0, (p[0] + (h - p[2])) / 2 - (y0 + s * 9.45 / 2) * z0);
+    }
+    setHot(t) {
+      if (t === this.hot) return;
+      if (this.hot) this.hot.rect.setAttribute('fill', this.fillOf(this.hot));
+      this.hot = t;
+      if (t) t.rect.setAttribute('fill', mix(this.fillOf(t), '#000000', 0.1));
+      if (this.onHover) this.onHover(t ? t.a : null);
+    }
+    fillOf(t) { const m = this.marks.get(t.a.z); return m === 1 ? Atoms.right : m === 2 ? Atoms.wrong : Atoms.colors[t.a.cat]; }
+    mark(z, ok) { this.marks.set(z, ok ? 1 : 2); const t = this.tiles.get(z); if (t) this.paintMark(t, ok); }
+    paintMark(t, ok) { t.rect.setAttribute('fill', ok ? Atoms.right : Atoms.wrong); if (this.blank) t.only.style.display = ''; }
+    flash(z) {
+      const t = this.tiles.get(z);
+      if (!t || this.marks.has(z)) return;
+      t.rect.setAttribute('fill', Atoms.wrong);
+      setTimeout(() => { if (!this.marks.has(z)) t.rect.setAttribute('fill', Atoms.colors[t.a.cat]); }, 450);
+    }
+    clearMarks() {
+      this.marks.clear();
+      for (const t of this.tiles.values()) { t.rect.setAttribute('fill', Atoms.colors[t.a.cat]); t.only.style.display = 'none'; }
+    }
+    // ---- the camera
+    get maxZ() { return coarse ? 10 : 6; }
+    setCam(z, px, py) { this.z = z; this.px = px; this.py = py; this.cam.setAttribute('transform', 'translate(' + px + ' ' + py + ') scale(' + z + ')'); }
+    clampCam(z, px, py) {
+      const w = this.svg.clientWidth, h = this.svg.clientHeight;
+      z = Math.max(1, Math.min(this.maxZ, z));
+      this.setCam(z, Math.max(w - w * z, Math.min(0, px)), Math.max(h - h * z, Math.min(0, py)));
+    }
+    zoomAt(x, y, z) {
+      const nz = Math.max(1, Math.min(this.maxZ, z)), wx = (x - this.px) / this.z, wy = (y - this.py) / this.z;
+      this.clampCam(nz, x - wx * nz, y - wy * nz);
+    }
+    camSoon(z, px, py) {
+      this.want = [z, px, py];
+      if (this.frame) return;
+      this.frame = requestAnimationFrame(() => { this.frame = 0; const [a, b, c] = this.want; this.clampCam(a, b, c); });
+    }
+    down(e) {
+      this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.ptrs.size === 1) { this.justMoved = false; this.gesture = { sx: e.clientX, sy: e.clientY, px: this.px, py: this.py, moving: false }; }
+      else if (this.ptrs.size === 2) {
+        const [a, b] = [...this.ptrs.values()], r = this.svg.getBoundingClientRect();
+        this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: this.z, wx: ((a.x + b.x) / 2 - r.left - this.px) / this.z, wy: ((a.y + b.y) / 2 - r.top - this.py) / this.z };
+        this.gesture = null; this.justMoved = true;
+      }
+    }
+    drag(e) {
+      if (!this.ptrs.has(e.pointerId)) return;
+      this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.ptrs.size >= 2 && this.pinch) {
+        const [a, b] = [...this.ptrs.values()], r = this.svg.getBoundingClientRect(), p = this.pinch;
+        const z = Math.max(1, Math.min(this.maxZ, p.z * Math.hypot(a.x - b.x, a.y - b.y) / p.d));
+        this.camSoon(z, (a.x + b.x) / 2 - r.left - p.wx * z, (a.y + b.y) / 2 - r.top - p.wy * z);
+        return;
+      }
+      const g = this.gesture;
+      if (!g) return;
+      const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+      if (!g.moving && Math.hypot(dx, dy) > 8 && this.z > 1.001) g.moving = true;
+      if (!g.moving) return;
+      this.justMoved = true;
+      this.camSoon(this.z, g.px + dx, g.py + dy);
+    }
+    up(e) {
+      if (!this.ptrs.has(e.pointerId)) return;
+      this.ptrs.delete(e.pointerId);
+      if (this.ptrs.size < 2) this.pinch = null;
+      if (this.ptrs.size === 1) { const p = [...this.ptrs.values()][0]; this.gesture = { sx: p.x, sy: p.y, px: this.px, py: this.py, moving: true }; }
+      else if (this.ptrs.size === 0) this.gesture = null;
+    }
+  }
+
+  const tablePad = bottom => () => coarse ? [96, 6, bottom + safeBottom(), 6] : [70, 36, bottom, 36];
+
+  class ElemExplore extends Screen {
+    constructor() {
+      super('elem');
+      this.table = new TableView(this.root, tablePad(36), false);
+      this.table.onHover = a => this.setTimer(a ? a.name : '', 'var(--ink)');
+    }
+    key(k) { if (k === 'Home' || k === '0') { this.table.setCam(1, 0, 0); return true; } return false; }
+  }
+
+  // Free tests (level 0): "number" (shown the number, type the symbol or name), "symbol" (type the name),
+  // "name" (type the symbol), or "click" (find it on a blank table). Every element once, in random order.
+  // A level first shows its 5 elements, then asks each of them all three ways; an exam asks every element
+  // so far once, a random way. Every answer must be right to pass.
+  class ElemQuiz extends Screen {
+    constructor(mode, level) {
+      super('elem');
+      this.mode = mode || 'mixed'; this.level = level; this.click = mode === 'click';
+      this.root.classList.add('qa');
+      if (coarse && !this.click) this.root.classList.add('typetouch');
+      if (this.click) {
+        this.table = new TableView(this.root, tablePad(96), true);
+        this.table.onPick = a => this.picked(a);
+        this.prompt = el('div', 'qprompt', this.root);
+        this.prompt.addEventListener('click', () => { if (this.st === 'done') this.key('Enter'); });
+      } else {
+        this.asker = new Asker(this.root);
+        this.asker.onEnter = v => { if (this.st === 'wait') this.next(); else if (this.st === 'run') this.check(v); };
+      }
+      this.study = el('div', 'study', this.root);
+      this.study.addEventListener('click', () => { if (this.st === 'study') this.begin(); });
+      this.big = el('div', 'qbig', this.root);
+      this.big.addEventListener('click', () => this.key('Enter'));
+      this.play = el('div', 'play', this.root, '▶');
+      this.play.addEventListener('click', e => { e.stopPropagation(); this.begin(); });
+      this.note = el('div', 'qnote', this.root);
+      this.st = 'study'; this.qs = []; this.at = 0; this.score = 0; this.misses = 0; this.tick = 0;
+    }
+    enter(first) { if (first) { if (this.level > 0) this.showStudy(); else this.begin(); } }
+    closed() { clearInterval(this.tick); }
+    only(s) {
+      this.st = s;
+      const run = s === 'run' || s === 'wait';
+      if (this.asker) this.asker.visible(run);
+      this.study.style.display = s === 'study' ? '' : 'none';
+      this.play.style.display = s === 'study' && !this.study.children.length ? '' : 'none';
+      this.big.style.display = s === 'done' && !this.click ? '' : 'none';
+      if (this.prompt) this.prompt.style.pointerEvents = s === 'done' ? 'auto' : 'none';
+    }
+    // a level shows its 5 new elements first (an exam just waits for ▶)
+    showStudy() {
+      clearInterval(this.tick);
+      this.study.innerHTML = '';
+      if (!Atoms.isExam(this.level)) {
+        const size = Math.min(150, Math.floor((innerWidth - 40) / (innerWidth > 640 ? 5 : 3)) - 12);
+        for (const a of Atoms.levelAtoms(this.level)) atomTile(a, size, this.study);
+      }
+      this.only('study');
+      this.note.textContent = '';
+      this.setTimer('', null);
+    }
+    begin() {
+      const kinds = ['number', 'symbol', 'name', 'click'];
+      this.qs = [];
+      if (this.level > 0) {
+        const pool = Atoms.levelAtoms(this.level);
+        if (Atoms.isExam(this.level)) for (const a of pool) this.qs.push({ a, kind: Math.floor(Math.random() * 3) });
+        else for (const a of pool) for (let k = 0; k < 3; k++) this.qs.push({ a, kind: k });
+      } else for (const a of Atoms.all) this.qs.push({ a, kind: kinds.indexOf(this.mode) });
+      shuffle(this.qs);
+      this.at = 0; this.score = 0; this.misses = 0;
+      if (this.asker) this.asker.clear();
+      if (this.table) this.table.clearMarks();
+      this.note.textContent = '';
+      if (this.prompt) this.prompt.style.color = 'var(--ink)';
+      this.only('run');
+      this.start = secsNow();
+      clearInterval(this.tick);
+      this.tick = setInterval(() => { if (this.st === 'run' || this.st === 'wait') this.setTimer(clock(secsNow() - this.start), null); }, 250);
+      this.setTimer('0:00', null);
+      this.ask();
+    }
+    askText(q) { return q.kind === 0 ? String(q.a.z) : q.kind === 1 ? q.a.sym : q.a.name; }
+    answerText(q) { return q.kind === 0 ? q.a.sym + '  ·  ' + q.a.name : q.kind === 1 ? q.a.name : q.a.sym; }
+    right(q, t) { return q.kind === 0 ? Atoms.isSym(q.a, t) || Atoms.isName(q.a, t) : q.kind === 1 ? Atoms.isName(q.a, t) : Atoms.isSym(q.a, t); }
+    ask() {
+      const q = this.qs[this.at];
+      if (this.click) this.prompt.textContent = q.a.name;
+      else this.asker.ask(this.askText(q));
+    }
+    check(t) {
+      const q = this.qs[this.at];
+      if (this.right(q, t)) { this.score++; this.asker.mark(true); this.next(); return; }
+      this.asker.mark(false, this.answerText(q));
+      this.st = 'wait';
+    }
+    // click test: right first time scores; three wrong taps show the answer and move on
+    picked(a) {
+      if (this.st !== 'run' || !this.click) return;
+      const want = this.qs[this.at].a;
+      if (a === want) { if (this.misses === 0) this.score++; this.table.mark(a.z, this.misses === 0); this.next(); return; }
+      this.table.flash(a.z);
+      this.misses++;
+      if (this.misses >= 3) { this.table.mark(want.z, false); this.next(); }
+    }
+    next() {
+      this.st = 'run'; this.misses = 0; this.at++;
+      if (this.at >= this.qs.length) this.finish(); else this.ask();
+    }
+    finish() {
+      clearInterval(this.tick);
+      const secs = Math.round((secsNow() - this.start) * 10) / 10, n = this.qs.length, perfect = this.score === n;
+      this.only('done');
+      if (this.asker) this.asker.input.blur();
+      const result = this.score + ' / ' + n;
+      if (this.click) { this.prompt.textContent = result; this.prompt.style.color = perfect ? OK : 'var(--ink)'; }
+      else { this.big.textContent = result; this.big.style.color = perfect ? OK : 'var(--ink)'; }
+      const d = Store.data;
+      if (this.level > 0) {
+        this.setTimer(time(secs), perfect ? OK : ERR);
+        if (perfect) {
+          Store.best(d.ElemBest, this.level, secs);
+          d.ElemUnlocked = Math.max(d.ElemUnlocked, Math.min(this.level + 1, Atoms.levelCount + 1));
+          Store.save();
+        }
+        return;
+      }
+      this.setTimer(time(secs), perfect ? OK : null);
+      const best = d.ElemTest[this.mode];
+      const better = !best || this.score > best.N || (this.score === best.N && secs < best.Secs);
+      if (better) { d.ElemTest[this.mode] = { N: this.score, Secs: secs, Date: stamp() }; Store.save(); }
+      // the best before this run, if this one did not beat it
+      this.note.textContent = better ? '' : best.N + ' / ' + n + '   ' + time(best.Secs);
+    }
+    key(k) {
+      if ((this.st === 'run' || this.st === 'wait') && this.asker) { this.asker.input.focus(); return false; }
+      if (k !== 'Enter' && k !== ' ') return false;
+      if (this.st === 'study') this.begin();
+      else if (this.st === 'done') {
+        if (this.level === 0) this.begin();
+        else if (this.score === this.qs.length) Shell.backOne();   // passed: back to the level tiles
+        else this.showStudy();
+      } else return false;
+      return true;
+    }
+  }
+
+  // ================================================================ words
+  const Words = {
+    list: [],
+    levels: [[5, 30], [6, 30], [8, 40], [10, 45], [12, 55], [15, 60], [18, 70], [20, 75], [25, 90], [30, 105],
+      [35, 120], [40, 135], [45, 150], [50, 165], [60, 195], [70, 225], [80, 255], [90, 285], [100, 300], [100, 240]],
+    same(a, b) { const x = Geo.norm(a); return !!x && x === Geo.norm(b); },
+    // n words in random order (the list is reshuffled if n is more than the list holds)
+    pick(n) { const res = []; while (res.length < n && this.list.length) res.push(...shuffle(this.list.slice()).slice(0, n - res.length)); return res; }
+  };
+
+  // memorize random words against the clock, then type them back in order. Like the PI test, the first
+  // wrong word ends it.
+  class WordRun extends TimedRun {
+    constructor(level) {
+      super('words', level, { test: 'WordTest', secs: 'WordSecs', best: 'WordBest', unlocked: 'WordUnlocked', levels: Words.levels.length });
+      if (level > 0) { this.count = Words.levels[level - 1][0]; this.seconds = Words.levels[level - 1][1]; }
+      else { this.count = 300; this.seconds = Store.data.WordSecs; }
+      this.words = []; this.typed = []; this.cur = 0; this.wrong = null;
+      this.root.classList.add('qa');
+      this.stripBox = el('div', 'qstrip', this.root);
+      this.strip = new Strip(this.stripBox);
+      swipeTap(this.stripBox, () => this.next(), () => this.prev());
+      this.ans = el('div', 'qans', this.root);
+      this.input = el('input', null, this.ans);
+      for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'none'], ['spellcheck', 'false'], ['enterkeyhint', 'next']]) this.input.setAttribute(k, v);
+      this.input.addEventListener('keydown', e => {
+        if (this.st !== 'recall') return;
+        const t = this.input.value.trim();
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault(); e.stopPropagation();
+          if (t) this.type(t); else if (e.key === 'Enter') this.submit();
+        } else if (e.key === 'Backspace' && !this.input.value) { e.preventDefault(); this.undo(); }
+      });
+      // phones may put a space in without a key press: each finished word goes in
+      this.input.addEventListener('input', () => {
+        if (this.st !== 'recall' || !/\s/.test(this.input.value)) return;
+        const parts = this.input.value.split(/\s+/);
+        const last = parts.pop();
+        this.input.value = '';
+        for (const p of parts) if (p && this.st === 'recall') this.type(p);
+        if (this.st === 'recall') this.input.value = last;
+      });
+      this.doneBtn = el('div', 'qdone', this.ans, '✓');
+      this.doneBtn.addEventListener('click', e => { e.stopPropagation(); this.submit(); });
+      this.root.appendChild(this.result);
+      this.root.appendChild(this.play);
+      this.root.appendChild(this.list.el);
+      this.root.addEventListener('wheel', e => { if (this.st !== 'memo') return; if (e.deltaY > 0) this.next(); else if (e.deltaY < 0) this.prev(); }, { passive: true });
+      this.tapAfter();
+    }
+    get stripResult() { return true; }
+    only(s) {
+      this.st = s;
+      this.stripBox.style.display = s === 'ready' ? 'none' : '';
+      this.ans.style.display = s === 'recall' ? '' : 'none';
+      this.result.style.display = 'none';
+      this.play.style.display = s === 'ready' ? '' : 'none';
+      // phones: while typing, the words sit above the on-screen keyboard
+      this.root.classList.toggle('typetouch', coarse && s === 'recall');
+      this.showList(this.level === 0 && (s === 'ready' || s === 'result'));
+    }
+    ready() {
+      clearInterval(this.tick);
+      this.only('ready');
+      this.strip.clear();
+      if (this.level === 0) this.list.show(this.scores, -1, null);
+      if (!Words.list.length) this.setTimer('words.txt missing', ERR);
+      else this.setTimer(clock(this.seconds), null);
+    }
+    memoItem(i) { return i >= 0 && i < this.words.length ? { text: this.words[i], color: 'var(--ink)' } : null; }
+    typedItem(i) {
+      if (i === this.typed.length && this.wrong) return { text: this.wrong, color: ERR, bad: true };
+      return i >= 0 && i < this.typed.length ? { text: this.typed[i], color: 'var(--ink)' } : null;
+    }
+    startMemo() {
+      if (!Words.list.length) return;
+      this.words = Words.pick(this.count);
+      this.cur = 0;
+      this.only('memo');
+      this.strip.clear();
+      this.strip.max = 150;
+      this.strip.show(i => this.memoItem(i), 0, false);
+      this.beginMemoClock();
+    }
+    next() { if (this.st !== 'memo' || this.cur >= this.words.length - 1) return; this.cur++; this.strip.show(i => this.memoItem(i), this.cur, true); }
+    prev() { if (this.st !== 'memo' || this.cur <= 0) return; this.cur--; this.strip.show(i => this.memoItem(i), this.cur, true); }
+    startRecall() {
+      if (this.st !== 'memo') return;
+      this.stopMemoClock();
+      this.only('recall');
+      this.strip.clear();
+      this.strip.max = 110;
+      this.typed = []; this.wrong = null;
+      this.input.value = '';
+      this.input.focus();
+    }
+    type(w) {
+      if (this.st !== 'recall' || this.typed.length >= this.count) return;
+      w = w.trim().toLowerCase();
+      this.input.value = '';
+      if (!Words.same(w, this.words[this.typed.length])) {
+        this.wrong = w;
+        this.strip.sub.textContent = this.words[this.typed.length];
+        this.strip.show(i => this.typedItem(i), this.typed.length, true);
+        this.submit();
+        return;
+      }
+      this.typed.push(w);
+      this.strip.show(i => this.typedItem(i), this.typed.length - 1, true);
+      if (this.level > 0 && this.typed.length >= this.count) this.submit();
+    }
+    undo() {
+      if (!this.typed.length) return;
+      this.typed.pop();
+      if (!this.typed.length) this.strip.clear(); else this.strip.show(i => this.typedItem(i), this.typed.length - 1, true);
+    }
+    submit() {
+      if (this.st !== 'recall') return;
+      // a word still in the box counts (and may be the wrong one that ends it)
+      const left = this.input.value.trim();
+      this.input.value = '';
+      if (left && !this.wrong && this.typed.length < this.count) { this.type(left); if (this.st !== 'recall') return; }
+      this.input.blur();
+      this.st = 'result';
+      this.finishResult(this.typed.length, this.count);
+      this.only('result');
+    }
+    key(k) {
+      switch (this.st) {
+        case 'ready':
+          if (k === 'Enter' || k === ' ') this.startMemo();
+          else if (this.level === 0 && (k === 'ArrowRight' || k === 'ArrowUp')) this.stepDuration(1);
+          else if (this.level === 0 && (k === 'ArrowLeft' || k === 'ArrowDown')) this.stepDuration(-1);
+          else return false;
+          return true;
+        case 'memo':
+          if (k === 'ArrowRight' || k === ' ') this.next();
+          else if (k === 'ArrowLeft' || k === 'Backspace') this.prev();
+          else if (k === 'Enter') this.startRecall();
+          else return false;
+          return true;
+        case 'recall':
+          this.input.focus();
+          return false;
+        case 'result':
+          if (k !== 'Enter' && k !== ' ') return false;
+          this.afterResult();
+          return true;
+      }
+      return false;
+    }
+  }
+
+  // ================================================================ major system (00-99)
+  // A word (later also a picture) for every number 00-99, and a drill both ways. Opened by holding down
+  // the dial in the middle of the home screen.
+  const MajorStarter = [
+    'sauce', 'seed', 'sun', 'sumo', 'sewer', 'seal', 'sash', 'sock', 'sofa', 'soap',
+    'toes', 'tattoo', 'tuna', 'dome', 'tire', 'doll', 'dish', 'duck', 'dove', 'tub',
+    'nose', 'net', 'nun', 'gnome', 'winner', 'nail', 'notch', 'neck', 'knife', 'knob',
+    'mouse', 'mat', 'moon', 'mummy', 'mower', 'mule', 'match', 'mug', 'movie', 'map',
+    'rose', 'rat', 'rain', 'ram', 'rower', 'rail', 'roach', 'rock', 'roof', 'rope',
+    'lace', 'light', 'lion', 'lime', 'lure', 'lily', 'leash', 'log', 'leaf', 'lip',
+    'cheese', 'sheet', 'chain', 'jam', 'jar', 'jail', 'judge', 'jack', 'chef', 'ship',
+    'goose', 'cat', 'coin', 'comb', 'car', 'coal', 'cage', 'cake', 'cave', 'cap',
+    'vase', 'feet', 'fan', 'foam', 'fire', 'file', 'fish', 'fog', 'fife', 'fob',
+    'bus', 'bat', 'pan', 'bomb', 'bear', 'bell', 'beach', 'book', 'beef', 'pipe'];
+  function majorWords() {
+    const d = Store.data;
+    if (!Array.isArray(d.Major) || d.Major.length !== 100) d.Major = MajorStarter.slice();
+    return d.Major;
+  }
+  const nn = n => String(n).padStart(2, '0');
+
+  class MajorScreen extends Screen {
+    constructor() {
+      super('plain');
+      this.root.classList.add('qa', 'major');
+      if (coarse) this.root.classList.add('typetouch');
+      this.gridBox = el('div', 'mgrid', this.root);
+      const grid = el('div', 'g', this.gridBox);
+      this.cells = []; this.words = [];
+      for (let n = 0; n < 100; n++) {
+        const c = el('div', 'mc', grid);
+        el('span', 'mn', c, nn(n));
+        this.words[n] = el('span', 'mw', c);
+        c.addEventListener('click', e => { e.stopPropagation(); if (e.target !== this.editor) this.edit(n); });
+        this.cells[n] = c;
+      }
+      this.editor = el('input');
+      for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'none'], ['spellcheck', 'false'], ['enterkeyhint', 'done']]) this.editor.setAttribute(k, v);
+      this.editor.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.endEdit(); this.editor.blur(); }
+        else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); const n = this.editing; this.endEdit(); this.edit((n + (e.shiftKey ? 99 : 1)) % 100); }
+      });
+      this.editor.addEventListener('blur', () => this.endEdit());
+      this.editing = -1;
+      this.bar = el('div', 'tabs bottom', this.root);
+      for (const [label, toWord] of [['number', true], ['word', false]]) {
+        const t = el('div', 'tab', this.bar, label);
+        t.addEventListener('click', e => { e.stopPropagation(); this.startDrill(toWord); });
+      }
+      this.asker = new Asker(this.root);
+      this.asker.onEnter = v => { if (this.st === 'wait') this.next(); else if (this.st === 'run') this.check(v); };
+      this.big = el('div', 'qbig', this.root);
+      this.big.addEventListener('click', () => this.key('Enter'));
+      this.note = el('div', 'qnote', this.root);
+      this.st = 'list'; this.order = []; this.at = 0; this.score = 0; this.tick = 0; this.toWord = true;
+    }
+    enter(first) { if (first) this.showList(); }
+    closed() { clearInterval(this.tick); this.endEdit(); }
+    only(s) {
+      this.st = s;
+      const list = s === 'list', run = s === 'run' || s === 'wait';
+      this.gridBox.style.display = list ? '' : 'none';
+      this.bar.style.display = list ? '' : 'none';
+      this.asker.visible(run);
+      this.big.style.display = s === 'done' ? '' : 'none';
+      this.note.style.display = s === 'done' ? '' : 'none';
+    }
+    showList() {
+      clearInterval(this.tick);
+      this.only('list');
+      const w = majorWords();
+      for (let n = 0; n < 100; n++) this.words[n].textContent = w[n];
+      this.setTimer('', null);
+    }
+    // ---- changing a word: Enter (or tapping elsewhere) keeps it, Tab keeps it and goes to the next number
+    edit(n) {
+      if (this.st !== 'list') return;
+      if (this.editing >= 0) this.endEdit();
+      this.editing = n;
+      this.words[n].style.visibility = 'hidden';
+      this.cells[n].appendChild(this.editor);
+      this.editor.value = majorWords()[n];
+      this.editor.focus();
+      this.editor.select();
+    }
+    endEdit() {
+      if (this.editing < 0) return;
+      const n = this.editing, w = majorWords();
+      this.editing = -1;
+      const t = this.editor.value.trim().toLowerCase();
+      if (t !== w[n]) { w[n] = t; Store.save(); }
+      this.words[n].textContent = w[n];
+      this.words[n].style.visibility = '';
+      if (this.editor.parentNode) this.editor.remove();
+    }
+    // ---- the drill: every number that has a word, in random order
+    startDrill(toWord) {
+      this.endEdit();
+      this.toWord = toWord;
+      const w = majorWords();
+      this.order = shuffle([...Array(100).keys()].filter(n => w[n]));
+      if (!this.order.length) return;
+      this.at = 0; this.score = 0;
+      this.asker.numeric = !toWord;
+      this.asker.clear();
+      this.only('run');
+      this.start = secsNow();
+      clearInterval(this.tick);
+      this.tick = setInterval(() => { if (this.st === 'run' || this.st === 'wait') this.setTimer(clock(secsNow() - this.start), null); }, 250);
+      this.setTimer('0:00', null);
+      this.ask();
+    }
+    askText(n) { return this.toWord ? nn(n) : majorWords()[n]; }
+    answerText(n) { return this.toWord ? majorWords()[n] : nn(n); }
+    ask() { this.asker.ask(this.askText(this.order[this.at])); }
+    check(t) {
+      const n = this.order[this.at];
+      const ok = this.toWord ? Words.same(t, majorWords()[n]) : /^\s*\d{1,2}\s*$/.test(t) && +t === n;
+      this.asker.mark(ok, this.answerText(n));
+      if (ok) { this.score++; this.next(); } else this.st = 'wait';
+    }
+    next() { this.st = 'run'; this.at++; if (this.at >= this.order.length) this.finish(); else this.ask(); }
+    finish() {
+      clearInterval(this.tick);
+      const secs = Math.round((secsNow() - this.start) * 10) / 10, n = this.order.length, perfect = this.score === n;
+      this.only('done');
+      this.asker.input.blur();
+      this.big.textContent = this.score + ' / ' + n;
+      this.big.style.color = perfect ? OK : 'var(--ink)';
+      this.setTimer(time(secs), perfect ? OK : null);
+      const key = this.toWord ? 'number' : 'word', d = Store.data, best = d.MajorBest[key];
+      const better = !best || this.score > best.N || (this.score === best.N && secs < best.Secs);
+      if (better) { d.MajorBest[key] = { N: this.score, Secs: secs, Date: stamp() }; Store.save(); }
+      this.note.textContent = better ? '' : best.N + ' / ' + n + '   ' + time(best.Secs);
+    }
+    // back (‹ or Esc) during a drill goes back to the list
+    onBack() { if (this.st === 'list') return false; this.asker.input.blur(); this.showList(); return true; }
+    key(k) {
+      if (this.st === 'done' && (k === 'Enter' || k === ' ')) { this.startDrill(this.toWord); return true; }
+      if (this.st === 'run' || this.st === 'wait') { this.asker.input.focus(); return false; }
+      return false;
+    }
+  }
+
   // ================================================================ data, keys, keypad, start
   const Data = { pi: '', help: '' };
 
@@ -2201,10 +3010,11 @@
     if (Store.list.profiles.length > 1) Shell.go(new Profiles());
     else { Store.use(Store.list.profiles[0].name); Shell.go(new Home()); }
     try {
-      const [pi, help] = await Promise.all([fetch('pi.txt').then(r => r.text()), fetch('help.txt').then(r => r.text())]);
+      const [pi, help, words] = await Promise.all(['pi.txt', 'help.txt', 'words.txt'].map(f => fetch(f).then(r => r.ok ? r.text() : '')));
       let d = pi.replace(/\D/g, '');
       if (d.startsWith('31415')) d = d.slice(1);
       Data.pi = d; Data.help = help;
+      Words.list = [...new Set(words.split(/\r?\n/).map(w => w.trim().toLowerCase()).filter(w => w && !w.startsWith('#')))];
     } catch (e) { Data.help = '# Memory\nCould not load files: ' + e.message; }
     try {
       const buf = await fetch('geo.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });

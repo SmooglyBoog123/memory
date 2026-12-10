@@ -1,3 +1,9 @@
+# Home
+The home screen is a wheel with six sides: π, ♠, Fe (periodic table), 🌐 (geography), # (numbers) and Aa (words). Tap a side to open it.
+The dial in the middle picks for you: tap it and the needle spins, slows down on a side, and opens it.
+Hold the dial down for a moment to open the major system (00–99).
+Your name, the cog (settings) and ? (this help) are only on the home screen.
+
 # π
 
 ## Explore
@@ -25,24 +31,23 @@ Before you start, tap the timer to pick a memorize time (0:30, 1:00, 2:00, 5:00 
 A shuffled deck appears one card at a time. Tap the right side or swipe left: next card. Tap the left side or swipe right: look back.
 When the time runs out you go to the test. Tap the timer to go to the test early.
 Tap the cards in the order you saw them. Tap ✓ to finish.
-Score = cards correct in a row from the first card. A separate top 10 is kept for each memorize time.
-The results show the real order. A card with a red background was missed, and your pick is shown under it. Tap the results to go again.
+Like the π test, your first wrong card ends the test: it shows struck through in red, with the right card in green under it.
+Score = cards right before that. A separate top 10 is kept for each memorize time. Tap the screen to go again.
 
 ## Levels
 Each tile shows the number of cards and the time you get to memorize them.
+Unlike the test, a level lets you pick every card, then shows the real order: a card with a red background was missed, and your pick is under it.
 Recall every card in the right order to pass and unlock the next level. The test ends on its own after your last pick.
 Tap the results after a level: back to the level tiles if you passed, otherwise try again.
 
 # #
 
-## Explore
-Like π explore, but with 10,000 random digits, new every time you open it.
-
 ## Test
 Works like the ♠ test. Tap the timer to pick a memorize time, then tap ▶.
 Random digits appear. Use 1 / 5 / 10 / page at the bottom to see one digit, a group, or a page of 100 at a time. Tap or swipe to move.
 When the time runs out, or when you tap the timer, type the digits back on the keypad. ⌫ undoes. ↵ finishes.
-Score = digits correct in a row from the first digit. A separate top 10 is kept for each memorize time.
+Like the π test, your first wrong digit ends the test: it shows struck through in red, with the right digit in green under it.
+Score = digits right before that. A separate top 10 is kept for each memorize time. Tap the screen to go again.
 
 ## Levels
 Level n is n random digits, with one minute to memorize them. There are 100 levels.
@@ -68,9 +73,52 @@ Only places you can see on the map are tested, so far-away islands of a country 
 At the end you see your score and time. If you didn't beat your best, your best shows under it. Tap the score to do the same test again. ‹ goes back to the map.
 Map data: Natural Earth (public domain). Satellite pictures: Sentinel-2 cloudless 2020 by EOX (s2maps.eu, CC BY-NC-SA 4.0, contains modified Copernicus Sentinel data 2020).
 
+# Fe
+
+## Explore
+The whole periodic table. Each tile shows the element's number (top left), symbol, name and atomic mass. A mass in [ ] is for elements with no steady weight: it is the mass of their longest-lasting form.
+The light colors mark families: alkali metals (red), alkaline earth metals (peach), transition metals (grey), other metals (sage), metalloids (yellow-green), other nonmetals (teal), halogens (blue), noble gases (lavender), lanthanides (pink) and actinides (tan). The two rows underneath belong in the empty boxes in the third column.
+Pinch to zoom in and drag to move around (on a computer: scroll to zoom, drag to move). Tap a tile to see its name at the top. Turning the phone sideways shows the table bigger.
+
+## Test
+Pick a test. Every element comes up once, in random order:
+number: you see a number. Type the symbol or the name.
+symbol: you see a symbol. Type the name.
+name: you see a name. Type the symbol.
+click: you see a name at the bottom and a blank table. Tap its tile. Right on the first try turns it green and scores. Three wrong taps show it in red and move on. You can pinch and drag here too.
+In the typing tests tap Go after each answer. Capitals and accents don't matter, and both Aluminum / Aluminium, Sulfur / Sulphur and Cesium / Caesium count. A wrong (or blank) answer shows the right one in green under it; tap Go to go on.
+At the end you see your score and time. If you didn't beat your best, your best shows under it. Tap the score to do the same test again.
+
+## Levels
+Each level teaches 5 elements in number order (1–5, 6–10 and so on). It first shows their tiles. Tap to start.
+Then each of the 5 comes up three times, once each way: number, symbol and name, mixed up.
+Every 4th level is an exam: every element so far, each once, asked a random way. Tap ▶ to start.
+Every answer must be right to pass and unlock the next level. The timer turns green when you pass and red when you don't.
+Tap the score after a level: back to the level tiles if you passed, otherwise back to its tiles to study again.
+
+# Aa
+
+## Test
+Works like the # test, with words instead of digits. Tap the timer to pick a memorize time, then tap ▶.
+Words appear one at a time. Tap the right side or swipe left: next. Tap the left side or swipe right: back.
+When the time runs out, or when you tap the timer, type the words back in order (tap the line if the keyboard isn't up). Space or Go after each word. Delete on an empty line takes back your last word. Go on an empty line, or ✓, finishes.
+Like the π test, your first wrong word ends the test: it shows struck through in red, with the right word in green under it.
+Score = words right before that. Capitals don't matter, but spelling does. A separate top 10 is kept for each memorize time. Tap the screen to go again.
+
+## Levels
+Each tile shows the number of words and the time you get to memorize them. Type them all back in the right order to pass. The test ends on its own after your last word.
+
+# 00–99
+The major system gives every number from 00 to 99 a word you can picture, using sounds for digits: 0 s/z, 1 t/d, 2 n, 3 m, 4 r, 5 l, 6 j/sh/ch, 7 k/g, 8 f/v, 9 p/b. Vowels (and w, h, y) don't count. 14 = t + r = tire.
+Open it by holding down the dial in the middle of the home screen.
+It starts with a common word list. Tap any word to change it. Done (or tapping elsewhere) keeps it.
+number: a drill where you see a number and type its word. word: you see a word and type its number. Every number that has a word comes up once.
+Tap Go after each answer. A wrong answer shows the right one; tap Go to go on. At the end you see your score and time, and your best if you didn't beat it. Tap the score to drill again. ‹ goes back to the list.
+Each person has their own list. Later each number can get a picture as well.
+
 # Settings
-The cog next to ? opens settings.
-reset: choose π, ♠, #, 🌐 or all, then tap sure? to clear your scores, best times and unlocked levels for that side. Only your own scores are reset.
+The cog next to ? on the home screen opens settings.
+reset: choose π, ♠, #, 🌐, Fe, Aa or all, then tap sure? to clear your scores, best times and unlocked levels for that side. Only your own scores are reset. Your 00–99 words are never reset.
 satellite: turns the faint satellite picture under the geography maps on or off (lit up when on). It needs the internet; pictures already seen keep working offline. Each person has their own setting.
 
 # People
@@ -78,7 +126,7 @@ Each person has their own scores, levels and settings, with a 4-digit PIN.
 When more than one person is set up, the app starts on the list of names. Tap your name and type your PIN on the keypad.
 The first time someone logs in, the 4 digits they type become their PIN ("new" shows over the dots).
 + adds a person: type the name, tap Go, then choose their PIN.
-Your name shows at the top right next to the cog. Tap it to switch to someone else.
+Your name shows at the top right of the home screen, next to the cog. Tap it to switch to someone else.
 remove: tap it, then a name, then type that person's PIN.
 
 # On this device
