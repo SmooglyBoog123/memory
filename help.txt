@@ -23,9 +23,23 @@ The timer starts on your first move; the number at the bottom counts your moves.
 Your best time and fewest moves are kept for each size; before you start, they show at the bottom. Tap after you finish: a new picture.
 
 # School
-A chalkboard with a dial of its own. Each class is a subject; for now there is math.
+A chalkboard with a dial of its own, split by chalk lines into subjects: math (top), science, coding, and English and history (faint: not ready yet, they don't open and the dial never lands on them).
+Tap a subject, or tap the dial to let it pick. Hold the dial down for your report card: every subject's grade in red marker on lined paper, with a bar showing how close you are to the next grade. Tap it to go back.
+Every subject works the same way: a grade from F to S+, learn, and a 10-question test against the clock that fills the bar (see Math below).
 
-## Math grades
+## Coding
+A chalk robot on a grid. Walls are the crossed-out squares; ★ is where it should end up.
+Commands are cards: ↑ → ↓ ← move one square. 3×(→↑) repeats what's inside 3 times. →| keeps moving that way until a wall or the edge. ★ = … at the top names a group of commands, and a ★ card does that group.
+F uses a few arrows, D longer paths around walls, C repeats, B →| moves and finding a wrong card, A the named ★ group, S groups inside groups.
+Questions: which program reaches the ★, where the robot stops (A, B, C or D), how many squares it moves, which card is wrong, and some where you tap the cards in order to build the program (tap a placed card to take it back).
+Learn: watch it run. Each tap moves the robot one square and lights up the card doing it. After the example comes practice; a miss shows the robot acting out the right program.
+
+## Science
+F living things, senses and materials. D solid, liquid and gas, the water cycle, weather. C life cycles, food chains, the body. B forces, energy, circuits, light and sound. A atoms, reactions, cells. S formulas, balancing equations, genes.
+Units come in metric and imperial (°C and °F, km and miles, kg and pounds).
+Learn is practice: a miss shows the right answer and one line saying why.
+
+## Math
 You start at F and climb: F, D-, D, D+, C-, C, C+, B-, B, B+, A-, A, A+, S-, S, S+. Your grade shows in yellow chalk with a bar under it.
 Each letter brings a new idea: F adding, D taking away, C times, B dividing and fractions, A algebra, S calculus. Within a letter (- then plain then +) the questions get harder, and earlier ideas come back harder too. From C up some questions are word problems.
 

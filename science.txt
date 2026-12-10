@@ -1,0 +1,131 @@
+# Science questions for the school. One per line:
+# grade | question | right answer | wrong ; wrong ; wrong | why (shown when you miss)
+# Grades: F, D-, D, D+, C-, C, C+, B-, B, B+, A-, A, A+, S-, S, S+. Lines starting with # are skipped.
+# F: living things, senses, materials
+F | Which one is living? | a tree | a rock ; a chair ; a spoon | Living things grow, need food and water, and make more of their kind.
+F | Which one is not living? | a cloud | a dog ; a flower ; a fish | Clouds don't grow, eat or have young.
+F | Which sense do you use to hear? | ears | eyes ; nose ; tongue | Ears pick up sounds.
+F | Which sense do you use to smell? | nose | ears ; hands ; eyes | Your nose picks up smells in the air.
+F | What do we taste with? | tongue | ears ; elbow ; nose | Taste buds are on your tongue.
+F | What do we see with? | eyes | ears ; nose ; feet | Eyes take in light.
+F | What do plants need to grow? | sunlight and water | sand and wind ; milk and bread ; darkness | Plants make their food from sunlight, water and air.
+F | What is a window usually made of? | glass | wood ; paper ; wool | Glass is hard and lets light through.
+F | Which material is soft? | wool | stone ; metal ; glass | Wool comes from sheep and is soft and warm.
+F | Which one can a magnet pick up? | an iron nail | a wooden block ; a plastic cup ; a sheet of paper | Magnets pull on iron and steel.
+F | Which animal lays eggs? | a chicken | a dog ; a cat ; a cow | Birds lay eggs.
+F | A puppy is a baby ... | dog | cat ; horse ; sheep | Puppies grow into dogs.
+F | Which one floats on water? | a cork | a coin ; a rock ; a key | Cork is lighter than the same amount of water.
+F | Which one melts in the sun? | ice | sand ; a rock ; a coin | Ice melts into water when it warms up.
+F | Which part of a plant is under the ground? | roots | leaves ; flowers ; fruit | Roots hold the plant up and drink water from the soil.
+F | Which one is see-through? | glass | wood ; brick ; metal | Light passes through glass.
+F | Which one needs food to live? | a cat | a car ; a lamp ; a bike | Only living things need food.
+F | Which is the hottest? | the sun | ice ; snow ; a fridge | The sun is a star, a giant ball of hot gas.
+F | Which one bends easily? | a rubber band | a brick ; a glass cup ; a stone | Rubber stretches and bends.
+F | Which season is the coldest? | winter | summer ; spring ; fall | Winter has the shortest days and the least sunlight.
+# D: states of matter, the water cycle, weather
+D- | Ice is water as a ... | solid | liquid ; gas ; metal | Solids keep their shape.
+D- | Steam is water as a ... | gas | solid ; liquid ; metal | A gas spreads out to fill its space.
+D- | Milk is a ... | liquid | solid ; gas ; rock | Liquids flow and take the shape of their container.
+D- | What does ice become when it melts? | water | steam ; snow ; salt | Melting turns a solid into a liquid.
+D- | What happens when water freezes? | it turns to ice | it turns to steam ; it disappears ; it gets hotter | Freezing turns a liquid into a solid.
+D- | Which one is a gas? | the air we breathe | a stone ; juice ; butter | Air is a mix of gases, mostly nitrogen and oxygen.
+D- | What do we measure temperature with? | a thermometer | a ruler ; a scale ; a clock | Thermometers show how hot or cold something is.
+D | Water freezes at ... | 0 °C (32 °F) | 100 °C (212 °F) ; 10 °C (50 °F) ; −40 °C (−40 °F) | Pure water freezes at 0 °C, which is 32 °F.
+D | Water boils at ... | 100 °C (212 °F) | 0 °C (32 °F) ; 50 °C (122 °F) ; 37 °C (98.6 °F) | At sea level water boils at 100 °C, which is 212 °F.
+D | Water turning into vapour (a gas) is called ... | evaporation | condensation ; freezing ; melting | Heat makes water evaporate.
+D | Vapour cooling into tiny drops, like a cloud, is ... | condensation | evaporation ; melting ; boiling | That's why a cold glass gets wet on the outside.
+D | Rain, snow and hail are all kinds of ... | precipitation | evaporation ; wind ; fog | Precipitation is water falling from clouds.
+D | What keeps the water cycle going? | the sun's heat | the moon ; the wind alone ; fish | The sun evaporates water from seas and lakes.
+D | A cloud is made of ... | tiny water drops or ice | smoke ; cotton ; dust only | Clouds are condensed water.
+D+ | Which tool measures wind speed? | an anemometer | a barometer ; a thermometer ; a rain gauge | Its little cups spin faster in stronger wind.
+D+ | Which tool measures air pressure? | a barometer | an anemometer ; a ruler ; a compass | Falling pressure often means a storm.
+D+ | Falling air pressure often means ... | stormy weather is coming | clear skies are coming ; it is night ; the tide is out | Low pressure brings clouds and rain.
+D+ | A gas turning straight into a solid, like frost, is ... | deposition | melting ; evaporation ; boiling | Frost forms when water vapour freezes onto cold surfaces.
+D+ | Why does a puddle disappear on a sunny day? | the water evaporates | it sinks to the centre of the Earth ; animals drink it all ; it freezes | The sun warms the water into vapour.
+D+ | What is fog? | a cloud at ground level | smoke from fires ; melted snow ; dust | Fog is condensed water near the ground.
+D+ | Which one is a liquid at room temperature? | mercury | iron ; oxygen ; salt | Mercury is the only metal that is liquid at room temperature.
+D+ | Lightning is a giant spark of ... | electricity | fire ; sunlight ; magnetism | Charges build up in storm clouds and jump.
+# C: life cycles, food chains, the body
+C- | What does a caterpillar turn into? | a butterfly | a bee ; a spider ; a worm | Inside the chrysalis it changes into a butterfly.
+C- | A tadpole grows into a ... | frog | fish ; snake ; turtle | Tadpoles grow legs and lose their tails.
+C- | An animal that eats only plants is a ... | herbivore | carnivore ; omnivore ; predator | Cows and rabbits are herbivores.
+C- | An animal that eats plants and meat is an ... | omnivore | herbivore ; carnivore ; producer | Bears and people are omnivores.
+C- | What does a seed need first to sprout? | water and warmth | darkness and salt ; snow ; wind | Water and warmth wake the seed up.
+C- | Which organ pumps blood? | heart | lungs ; stomach ; brain | The heart is a strong muscle.
+C- | Which organs do we breathe with? | lungs | heart ; liver ; kidneys | Lungs take oxygen from the air.
+C- | How many legs does an insect have? | 6 | 8 ; 4 ; 10 | Spiders have 8, so they are not insects.
+C | In a food chain, plants are ... | producers | consumers ; decomposers ; predators | They make their own food from sunlight.
+C | grass → rabbit → fox: what eats the rabbit? | the fox | the grass ; another rabbit ; nothing | The arrow points to the eater.
+C | Mushrooms and worms that break down dead things are ... | decomposers | producers ; predators ; herbivores | They return nutrients to the soil.
+C | Which organ controls the body? | brain | heart ; stomach ; skin | The brain sends signals through the nerves.
+C | All the bones together make the ... | skeleton | muscles ; nerves ; blood | The skeleton holds you up and protects organs.
+C | Which gas do we breathe out? | carbon dioxide | oxygen ; helium ; pure nitrogen | We breathe in oxygen and out carbon dioxide.
+C | Which gas do plants give off? | oxygen | carbon dioxide ; smoke ; helium | Plants take in carbon dioxide and give off oxygen.
+C | A butterfly's life: egg, larva, pupa, ... | adult | seed ; tadpole ; chick | This four-stage change is complete metamorphosis.
+C+ | How many bones does an adult have? | 206 | 106 ; 300 ; 52 | Babies have about 300; some join as they grow.
+C+ | Where is most food taken into the blood? | small intestine | heart ; lungs ; bones | The small intestine is about 6 m (20 ft) long.
+C+ | Which blood cells fight germs? | white blood cells | red blood cells ; platelets ; plasma | Red cells carry oxygen; platelets help blood clot.
+C+ | How do plants make food from sunlight? | photosynthesis | digestion ; respiration ; evaporation | Light + water + carbon dioxide → sugar + oxygen.
+C+ | Animals that hunt other animals are ... | predators | prey ; producers ; decomposers | The hunted animals are prey.
+C+ | A tadpole changing into a frog is ... | metamorphosis | photosynthesis ; hibernation ; migration | Metamorphosis means a big change of body shape.
+C+ | Which one is a mammal? | a whale | a shark ; a salmon ; an octopus | Mammals breathe air, have hair and feed milk to their young.
+C+ | Birds flying south for winter is ... | migration | hibernation ; metamorphosis ; camouflage | Many birds travel thousands of km (miles) each year.
+# B: forces and motion, energy, circuits, light and sound
+B- | A push or a pull is a ... | force | mass ; volume ; speed | Forces change how things move.
+B- | What pulls things down toward the Earth? | gravity | friction ; magnetism ; wind | Gravity pulls all masses together.
+B- | Which force slows a sliding box? | friction | gravity alone ; electricity ; light | Rough surfaces rub against each other.
+B- | Which is a good conductor of electricity? | copper | rubber ; plastic ; wood | Most wires are made of copper.
+B- | Which is an insulator? | rubber | copper ; iron ; aluminum | Insulators stop electricity flowing.
+B- | Light travels in ... | straight lines | circles ; zigzags ; spirals | That's why shadows have sharp edges.
+B- | Sound is made by things that ... | vibrate | glow ; melt ; freeze | Vibrations push the air in waves.
+B | A rolling ball has ... energy. | kinetic | potential ; chemical ; nuclear | Kinetic energy is the energy of moving things.
+B | A battery stores ... energy. | chemical | kinetic ; sound ; light | Chemicals inside react to push electricity.
+B | A book on a high shelf has ... energy. | potential | kinetic ; sound ; heat | It's stored energy, ready to be released if it falls.
+B | Light bouncing off a mirror is ... | reflected | refracted ; absorbed ; magnetized | The light bounces off at the same angle it came in.
+B | A straw looks bent in water because light is ... | refracted | reflected ; absorbed ; stopped | Light bends as it goes from water into air.
+B | Which one is fastest? | light | sound ; a jet ; a race car | Light covers about 300 000 km (186 000 miles) every second.
+B | A prism splits white light into a ... | spectrum | shadow ; echo ; magnet | White light is all the colours together.
+B+ | A sound bouncing back to you is an ... | echo | orbit ; eclipse ; atom | Echoes bounce off walls, cliffs and mountains.
+B+ | Higher sounds come from ... vibrations. | faster | slower ; louder ; colder | Faster vibrations make a higher pitch.
+B+ | Sound cannot travel through ... | space (a vacuum) | water ; air ; steel | Sound needs something to vibrate through.
+B+ | Two bulbs in a row (series): if one breaks, the other ... | goes out | gets brighter ; stays the same ; explodes | The break opens the only path for the current.
+B+ | Two north poles of magnets ... | push apart | pull together ; do nothing ; melt | Like poles push apart; opposite poles pull together.
+B+ | A lever, a pulley and a ramp are ... | simple machines | magnets ; circuits ; engines | They make a push or pull easier.
+B+ | Energy can't be made or destroyed, only ... | changed from one form to another | lost ; doubled ; frozen | This is the law of conservation of energy.
+# A: atoms, reactions, cells
+A- | The tiny building blocks of all matter are ... | atoms | cells ; rocks ; bubbles | Everything is made of atoms.
+A- | The centre of an atom is the ... | nucleus | electron ; shell ; cell wall | Protons and neutrons are in the nucleus.
+A- | Which particle has a negative charge? | electron | proton ; neutron ; nucleus | Electrons move around the nucleus.
+A- | Which particle has no charge? | neutron | proton ; electron ; ion | Neutrons are neutral.
+A- | Water's formula is ... | H₂O | CO₂ ; O₂ ; NaCl | Two hydrogen atoms and one oxygen atom.
+A- | Table salt's formula is ... | NaCl | H₂O ; CO₂ ; HCl | Sodium (Na) and chlorine (Cl).
+A- | The basic unit of life is the ... | cell | atom ; organ ; tissue | Every living thing is made of cells.
+A | Iron rusting is a ... change. | chemical | physical ; magnetic ; nuclear | A new substance (rust) is made.
+A | Ice melting is a ... change. | physical | chemical ; nuclear ; biological | It's still water, just a different state.
+A | Something with pH 2 is ... | an acid | a base ; neutral ; a metal | Below 7 is acid, 7 is neutral, above 7 is a base.
+A | Which part of a plant cell makes food? | chloroplast | nucleus ; cell membrane ; vacuole | Chloroplasts hold green chlorophyll.
+A | Which part of a cell holds the DNA? | nucleus | cell wall ; vacuole ; membrane | The nucleus is the cell's control centre.
+A | Plant cells have a ... that animal cells don't. | cell wall | nucleus ; membrane ; cytoplasm | The stiff wall helps plants stand up.
+A | The number of protons in an atom is its ... | atomic number | mass ; charge ; weight | It decides which element the atom is.
+A+ | Baking soda and vinegar give off which gas? | carbon dioxide | oxygen ; hydrogen ; helium | That's what makes the fizz.
+A+ | Burning needs fuel, heat and ... | oxygen | nitrogen ; carbon dioxide ; water | Take any one away and the fire goes out.
+A+ | A pH of 7 is ... | neutral | acidic ; basic ; poisonous | Pure water has a pH of 7.
+A+ | Cells copy themselves by ... | cell division (mitosis) | photosynthesis ; evaporation ; digestion | One cell splits into two.
+A+ | Atoms of one element with different numbers of neutrons are ... | isotopes | ions ; molecules ; compounds | Carbon-12 and carbon-14 are isotopes.
+A+ | An atom that has gained or lost electrons is an ... | ion | isotope ; element ; enzyme | Its charge is no longer zero.
+A+ | Where in the cell is energy released from food? | mitochondria | nucleus ; ribosome ; cell wall | Mitochondria are the cell's power stations.
+# S: formulas, balancing, genetics (plus questions made up on the spot)
+S- | Speed equals ... | distance ÷ time | time ÷ distance ; distance × time ; mass × speed | km per hour, or miles per hour.
+S- | Force equals ... | mass × acceleration | mass ÷ time ; speed × time ; weight ÷ mass | Newton's second law: F = m × a.
+S- | Density equals ... | mass ÷ volume | volume ÷ mass ; mass × volume ; weight × height | Things denser than water sink.
+S- | Voltage equals ... | current × resistance | current ÷ resistance ; resistance ÷ current ; power × time | Ohm's law: V = I × R.
+S | DNA is shaped like a ... | double helix | single circle ; square ; straight line | Two strands twist around each other.
+S | You get one copy of each gene from each ... | parent | grandparent ; sibling ; cell | So genes come in pairs.
+S | A gene version that hides another is ... | dominant | recessive ; mutant ; neutral | Dominant is written with a capital letter (B).
+S | 2H₂ + O₂ → ? | 2H₂O | H₂O ; 4H₂O ; H₂O₂ | Count the atoms: 4 H and 2 O on each side.
+S | CH₄ + 2O₂ → CO₂ + ? | 2H₂O | H₂O ; 4H₂O ; 2H₂ | 4 H atoms on the left need 2 H₂O on the right.
+S+ | Bb × Bb: chance of bb? | 25% | 50% ; 75% ; 0% | The square gives BB, Bb, Bb, bb: one in four.
+S+ | BB × bb: chance of Bb? | 100% | 50% ; 25% ; 0% | Every child gets one B and one b.
+S+ | Bb × bb: chance of bb? | 50% | 25% ; 75% ; 100% | Half the boxes are Bb, half are bb.
+S+ | N₂ + 3H₂ → ? | 2NH₃ | NH₃ ; 3NH₃ ; N₂H₆ | 2 N and 6 H on each side.
+S+ | Newton's third law: every action has ... | an equal and opposite reaction | no reaction ; a bigger reaction ; a delayed reaction | A rocket pushes gas down; the gas pushes the rocket up.

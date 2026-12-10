@@ -165,7 +165,7 @@
       const def = { PiTest: [], PiUnlocked: 1, PiBest: {}, CardTest: {}, CardUnlocked: 1, CardBest: {}, PiPos: 0, PiStep: 1, CardSecs: 60,
         NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {}, Satellite: false,
         ElemTest: {}, ElemUnlocked: 1, ElemBest: {}, WordTest: {}, WordUnlocked: 1, WordBest: {}, WordSecs: 120, MajorBest: {},
-        MazeBest: 0, TilesTime: {}, TilesMoves: {}, MathGrade: 0, MathProgress: 0 };
+        MazeBest: 0, TilesTime: {}, TilesMoves: {}, MathGrade: 0, MathProgress: 0, SchoolGrade: {}, SchoolProgress: {} };
       for (const k in def) if (d[k] == null) d[k] = def[k];
       if ([1, 5, 10, 100].indexOf(d.PiStep) < 0) d.PiStep = 1;
       if ([1, 5, 10, 100].indexOf(d.NumStep) < 0) d.NumStep = 1;
@@ -456,10 +456,12 @@
       sign: (q, size) => q === 0 ? mazeIcon(size) : tilesIcon(size), open: q => q === 0 ? new MazeScreen() : new TilesScreen(),
       keys: [0, 1], ways: [{ feet: true, corner: 'tr', to: 'memory', dir: [1, -1], key: 'g' }]
     }),
+    // school: subjects clockwise from the top: math, science, coding, then English and history (not built yet:
+    // faint, they don't open, and the dial never lands on them)
     school: () => ({
-      name: 'school', theme: 'school', chalk: true, slots: ['school'],
-      sign: (q, size) => { const c = el('div', 'chalk csign', null, '+ −\n× ÷'); c.style.fontSize = size * 0.8 + 'px'; return c; },
-      open: () => new MathMenu(), keys: [0], ways: [{ feet: false, corner: 'tl', to: 'memory', dir: [-1, -1], key: 's' }]
+      name: 'school', theme: 'school', chalk: true, slots: SUBJECTS.map(() => 'school'), active: SUBJECTS.map(ready),
+      sign: (q, size) => schoolIcon(SUBJECTS[q], size * 0.92, true),
+      open: q => new SubjectMenu(SUBJECTS[q]), keys: [0, 1, 2], ways: [{ feet: false, corner: 'tl', to: 'memory', dir: [-1, -1], key: 's' }]
     })
   };
 
@@ -504,7 +506,7 @@
       this.n = world.slots.length;
       this.wheel = new Wheel(this.n);
       this.root.classList.add('home', 'w-' + world.name);
-      if (world.chalk) chalkBoard(this.root);
+      if (world.chalk) { chalkBoard(this.root); this.spokes = sv('svg', { class: 'spokes chalkmask' }, this.root); }
       else {
         this.svg = sv('svg', { class: 'quad' }, this.root);
         this.polys = world.slots.map(() => sv('polygon', {}, this.svg));
@@ -517,6 +519,7 @@
         g.style.color = 'var(--ink)';
         g.style.fontSize = big + 'px';
         g.appendChild(world.sign(q, big));
+        if (world.active && !world.active[q]) g.classList.add('off');   // not built yet: half rubbed out
         return g;
       });
       // the dial: a tap spins it; holding it down (or a right-click) opens the major system (memory world)
@@ -552,7 +555,20 @@
       const r = this.root.getBoundingClientRect(), [w, h] = this.size();
       return this.wheel.slotOf(Math.atan2((e.clientY - r.top) / h - this.cy, (e.clientX - r.left) / w - this.cx));
     }
+    isActive(q) { return !this.world.active || !!this.world.active[q]; }
+    // chalk lines from the dial out to the frame, between the subjects
+    drawSpokes() {
+      const [w, h] = this.size(), s = this.spokes;
+      s.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      s.innerHTML = '';
+      if (this.n < 2) return;
+      for (let k = 0; k < this.n; k++) {
+        const a = this.wheel.edge(k); let dx = Math.cos(a) * w, dy = Math.sin(a) * h; const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+        sv('line', { x1: w / 2 + dx * 52, y1: h / 2 + dy * 52, x2: w / 2 + dx * (w + h), y2: h / 2 + dy * (w + h) }, s);
+      }
+    }
     draw() {
+      if (this.spokes) this.drawSpokes();
       if (!this.svg) return;
       const [w, h] = this.size(), c = [this.cx * w, this.cy * h], L = 200;
       this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
@@ -581,6 +597,7 @@
     }
     paintNeedle() { this.needle.style.transform = 'rotate(' + this.angle + 'deg)'; }
     setHot(q) {
+      if (q >= 0 && !this.isActive(q)) q = -1;
       if (q === this.hot) return;
       if (this.hot >= 0) this.glyphs[this.hot].style.color = 'var(--ink)';
       this.hot = q;
@@ -592,7 +609,7 @@
     spin() {
       if (this.busy) return;
       this.busy = true;
-      const q = Math.floor(Math.random() * this.n), [w, h] = this.size(), [x, y] = this.signAt(q);
+      const live = [...Array(this.n).keys()].filter(i => this.isActive(i)), q = live[Math.floor(Math.random() * live.length)], [w, h] = this.size(), [x, y] = this.signAt(q);
       const target = Math.atan2(y - h / 2, x - w / 2) * 180 / Math.PI;
       const from = this.angle % 360, to = from + 360 * 3 + (((target - from) % 360) + 360) % 360;
       const t0 = performance.now(), ms = 1700;
@@ -610,10 +627,11 @@
       };
       requestAnimationFrame(step);
     }
-    openMajor() { if (!this.busy && this.world.name === 'memory') Shell.go(new MajorScreen()); }
+    // holding the dial: the major system (memory world) or the report card (school)
+    openMajor() { if (this.busy) return; if (this.world.name === 'memory') Shell.go(new MajorScreen()); else if (this.world.name === 'school') Shell.go(new ReportCard()); }
     // the chosen slice grows across the screen, then its menu drifts in from that side
     openSlot(q) {
-      if (this.busy || q < 0) return;
+      if (this.busy || q < 0 || !this.isActive(q)) return;
       this.open = q; this.busy = true;
       this.setHot(-1);
       const to = this.wheel.full(q), from = [this.cx, this.cy];
@@ -3865,24 +3883,363 @@
     };
   })();
 
-  // ================================================================ school: math screens
-  // four big chalk boxes, easy to hit with a thumb (keys 1-4 on a computer)
+  // ================================================================ school: coding (robot, grid, programs of arrows and blocks)
+  // F a few arrows · D longer paths around walls · C repeat blocks · B "till wall" moves and finding a bug ·
+  // A a named block (★) · S blocks inside blocks
+  const CodeGen = (() => {
+    const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0], ARROW = ['↑', '→', '↓', '←'];
+    const R = n => Math.floor(Math.random() * n);
+    const move = d => ({ k: 0, d }), till = d => ({ k: 2, d }), star = () => ({ k: 3 }), rep = (n, body) => ({ k: 1, n, body });
+    const copy = t => ({ ...t, body: t.body ? t.body.map(copy) : undefined });
+    const text = t => t.k === 0 ? ARROW[t.d] : t.k === 1 ? t.n + '×(' + t.body.map(text).join('') + ')' : t.k === 2 ? ARROW[t.d] + '|' : '★';
+    const progText = p => p.map(text).join(' ');
+    const blocked = (z, x, y, d) => { const nx = x + DX[d], ny = y + DY[d]; return nx < 0 || ny < 0 || nx >= z.w || ny >= z.h || z.wall[ny * z.w + nx]; };
+    // runs a program: every square moved to, with the top-level command doing it
+    function run(z, prog, fn) {
+      const steps = []; let x = z.sx, y = z.sy, bump = false;
+      const exec = (toks, top) => {
+        toks.forEach((t, i) => {
+          if (steps.length >= 80) return;
+          const at = top < 0 ? i : top;
+          if (t.k === 0) { if (blocked(z, x, y, t.d)) { bump = true; return; } x += DX[t.d]; y += DY[t.d]; steps.push([x, y, at]); }
+          else if (t.k === 1) { for (let n = 0; n < t.n; n++) exec(t.body, at); }
+          else if (t.k === 2) { while (!blocked(z, x, y, t.d) && steps.length < 80) { x += DX[t.d]; y += DY[t.d]; steps.push([x, y, at]); } }
+          else if (fn) exec(fn, at);
+        });
+      };
+      exec(prog, -1);
+      return { steps, bump };
+    }
+    const end = (z, prog, fn) => { const r = run(z, prog, fn), s = r.steps; return { e: s.length ? [s[s.length - 1][0], s[s.length - 1][1]] : [z.sx, z.sy], bump: r.bump }; };
+    const size = L => L <= 0 ? 4 : L <= 3 ? 5 : L <= 9 ? 6 : 7;
+    function newGrid(L) {
+      const n = size(L), walls = L <= 0 ? 1 : L <= 3 ? 3 : L <= 6 ? 4 : 6;
+      const z = { w: n, h: n, wall: new Uint8Array(n * n), spots: [] };
+      for (let i = 0; i < walls; i++) z.wall[R(n * n)] = 1;
+      do { z.sx = R(n); z.sy = R(n); } while (z.wall[z.sy * n + z.sx]);
+      return z;
+    }
+    const moves = k => Array.from({ length: k }, () => move(R(4)));
+    function make(c, L) {
+      let prog = [], fn = null;
+      if (c === 0) prog = moves(2 + R(2));
+      else if (c === 1) prog = moves(4 + R(3));
+      else if (c === 2) {
+        if (R(2) === 0) prog.push(move(R(4)));
+        const body = moves(1 + (L >= 5 ? R(2) : 0));
+        prog.push(rep(body.length === 1 ? 2 + R(3) : 2 + R(2), body));
+        if (R(2) === 0) prog.push(move(R(4)));
+      } else if (c === 3) {
+        prog.push(till(R(4)));
+        prog.push(R(2) === 0 ? move(R(4)) : rep(2, moves(1)));
+        if (L >= 8) prog.push(R(2) === 0 ? till(R(4)) : move(R(4)));
+        prog = shuffle(prog);
+      } else if (c === 4) {
+        fn = moves(2 + R(2));
+        prog.push(star(), R(2) === 0 ? move(R(4)) : star(), star());
+        if (L >= 11) prog.push(move(R(4)));
+      } else {
+        fn = [rep(2, moves(1)), move(R(4))];
+        prog.push(rep(2, [star()]), R(2) === 0 ? move(R(4)) : till(R(4)));
+        if (L >= 14 && R(2) === 0) prog.unshift(move(R(4)));
+      }
+      return { prog, fn };
+    }
+    // a puzzle whose program works: no bumps, every command moves, no wobbling back, ends away from the start
+    function puzzle(c, L) {
+      for (let tries = 0; tries < 2000; tries++) {
+        const z = newGrid(L), { prog, fn } = make(c, L), r = run(z, prog, fn), s = r.steps;
+        if (r.bump || s.length < 2 || s.length > 26) continue;
+        if (prog.some((_, i) => !s.some(st => st[2] === i))) continue;
+        let wobble = s.length >= 2 && s[1][0] === z.sx && s[1][1] === z.sy;
+        for (let i = 2; i < s.length; i++) if (s[i][0] === s[i - 2][0] && s[i][1] === s[i - 2][1]) wobble = true;
+        if (wobble) continue;
+        const e = s[s.length - 1];
+        if (e[0] === z.sx && e[1] === z.sy) continue;
+        Object.assign(z, { prog, fn, tx: e[0], ty: e[1] });
+        return z;
+      }
+      throw new Error('no coding puzzle');
+    }
+    function mutate(p, dirsOnly) {
+      const m = p.map(copy), kind = dirsOnly ? 0 : R(4), i = R(m.length);
+      if (kind === 0 || kind === 3) {
+        const spots = [];
+        for (const t of m) { if (t.k === 0 || t.k === 2) spots.push(t); if (t.k === 1) spots.push(...t.body.filter(b => b.k === 0)); }
+        if (spots.length) { const s = spots[R(spots.length)]; s.d = (s.d + 1 + R(3)) % 4; }
+      } else if (kind === 1) {
+        const r = m.find(t => t.k === 1);
+        if (r) r.n = Math.max(1, r.n + (R(2) === 0 ? 1 : -1));
+        else if (m.length > 1) { let j = Math.min(m.length - 1, i + 1); if (i === j) j = i - 1; [m[i], m[j]] = [m[j], m[i]]; }
+      } else if (m.length > 1) { const j = (i + 1) % m.length; [m[i], m[j]] = [m[j], m[i]]; }
+      return m;
+    }
+    // the drawing: (★ definition) (grid) (program as cards); a runner can act the program out on it
+    function pic(z, grid, starOn, showProg, numbered, runProg) {
+      return () => {
+        const box = el('div', 'codepic');
+        if (z.fn) chalk('fnline', box, '★ = ' + progText(z.fn));
+        let view = null;
+        if (grid) view = codeView(z, starOn, box);
+        const cards = [];
+        if (showProg) {
+          const row = el('div', 'progrow', box);
+          z.prog.forEach((t, i) => { const c = el('div', 'pcard', row); chalk(null, c, (numbered ? (i + 1) + ': ' : '') + text(t)); cards.push(c); });
+        }
+        if (view) z.runner = runner(z, view, runProg || z.prog, showProg ? cards : null);
+        return box;
+      };
+    }
+    function codeView(z, starOn, parent) {
+      const C = 54, s = sv('svg', { class: 'codegrid chalkmask', viewBox: '0 0 ' + (z.w * C + 4) + ' ' + (z.h * C + 4), width: z.w * C + 4, height: z.h * C + 4 }, parent);
+      const P = (x, y) => [2 + (x + 0.5) * C, 2 + (y + 0.5) * C];
+      for (let i = 0; i <= z.w; i++) sv('line', { x1: 2 + i * C, y1: 2, x2: 2 + i * C, y2: 2 + z.h * C, class: 'gl' }, s);
+      for (let i = 0; i <= z.h; i++) sv('line', { x1: 2, y1: 2 + i * C, x2: 2 + z.w * C, y2: 2 + i * C, class: 'gl' }, s);
+      for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) if (z.wall[y * z.w + x]) {
+        const x0 = 2 + x * C + 5, y0 = 2 + y * C + 5, w = C - 10;
+        sv('rect', { x: x0, y: y0, width: w, height: w, rx: 6, class: 'wl' }, s);
+        sv('path', { d: 'M' + x0 + ' ' + y0 + 'L' + (x0 + w) + ' ' + (y0 + w) + 'M' + (x0 + w) + ' ' + y0 + 'L' + x0 + ' ' + (y0 + w), class: 'wx' }, s);
+      }
+      let starEl = null;
+      if (starOn) {
+        const [cx, cy] = P(z.tx, z.ty);
+        let d = '';
+        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2 ? 0.15 : 0.36) * C; d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1); }
+        starEl = sv('path', { d: d + 'Z', class: 'gstar' }, s);
+      }
+      const trail = sv('polyline', { class: 'trail', points: P(z.sx, z.sy).join(',') }, s);
+      const robot = sv('g', {}, s);
+      sv('circle', { cx: 0, cy: 0, r: C * 0.27, class: 'robot' }, robot);
+      sv('circle', { cx: -C * 0.09, cy: -C * 0.04, r: C * 0.04, class: 'eye' }, robot);
+      sv('circle', { cx: C * 0.09, cy: -C * 0.04, r: C * 0.04, class: 'eye' }, robot);
+      // lettered squares go on top, so the robot never hides one
+      z.spots.forEach((sp, i) => { const [x, y] = P(sp[0], sp[1]); const t = sv('text', { x, y: y + C * 0.17, class: 'spot', 'font-size': C * 0.5 }, s); t.textContent = 'ABCD'[i]; });
+      const view = {
+        pts: [P(z.sx, z.sy)],
+        put(x, y) { const [px, py] = P(x, y); robot.setAttribute('transform', 'translate(' + px + ' ' + py + ')'); },
+        reset() { this.pts = [P(z.sx, z.sy)]; trail.setAttribute('points', this.pts.join(' ')); this.put(z.sx, z.sy); if (starEl) starEl.classList.remove('reached'); },
+        add(x, y) { this.pts.push(P(x, y)); trail.setAttribute('points', this.pts.join(' ')); this.put(x, y); },
+        reached(ok) { if (starEl) starEl.classList.toggle('reached', ok); }
+      };
+      view.put(z.sx, z.sy);
+      return view;
+    }
+    // acts a program out, one square at a time, lighting up the card doing it
+    function runner(z, view, prog, cards) {
+      const steps = run(z, prog, z.fn).steps;
+      let at = 0, timer = 0;
+      const r = {
+        step() {
+          if (at >= steps.length) return false;
+          const s = steps[at++];
+          view.add(s[0], s[1]);
+          if (cards) cards.forEach((c, i) => c.classList.toggle('lit', i === s[2] && at < steps.length));
+          if (at === steps.length) view.reached(s[0] === z.tx && s[1] === z.ty);
+          return true;
+        },
+        play() { clearInterval(timer); at = 0; view.reset(); timer = setInterval(() => { if (!r.step()) clearInterval(timer); }, 380); },
+        stop() { clearInterval(timer); }
+      };
+      return r;
+    }
+    function choice(ask, answer, wrong, p, z) {
+      const w = [...new Set(wrong.filter(x => x !== answer))].slice(0, 3);
+      w.push(answer);
+      return { ask, answer, choices: shuffle(w), pic: p, data: z, steps: [] };
+    }
+    function build(kind, c, L) {
+      const z = puzzle(c, L);
+      if (kind === 'path') {
+        const wrong = [];
+        for (let i = 0; i < 80 && wrong.length < 3; i++) {
+          const m = mutate(z.prog, false), r = end(z, m, z.fn), t = progText(m);
+          if ((r.e[0] !== z.tx || r.e[1] !== z.ty) && t !== progText(z.prog) && wrong.indexOf(t) < 0) wrong.push(t);
+        }
+        if (wrong.length < 3) return null;
+        return choice('Which reaches the ★?', progText(z.prog), wrong, pic(z, true, true, false, false), z);
+      }
+      if (kind === 'spot') {
+        const cells = [[z.tx, z.ty]], has = (x, y) => cells.some(k => k[0] === x && k[1] === y);
+        for (let i = 0; i < 80 && cells.length < 4; i++) { const e = end(z, mutate(z.prog, false), z.fn).e; if (!has(e[0], e[1]) && !(e[0] === z.sx && e[1] === z.sy)) cells.push(e); }
+        for (let i = 0; i < 200 && cells.length < 4; i++) { const x = R(z.w), y = R(z.h); if (!z.wall[y * z.w + x] && !(x === z.sx && y === z.sy) && !has(x, y)) cells.push([x, y]); }
+        z.spots = shuffle(cells);
+        const ans = 'ABCD'[z.spots.findIndex(k => k[0] === z.tx && k[1] === z.ty)];
+        return { ask: 'Where does it stop?', answer: ans, choices: ['A', 'B', 'C', 'D'], pic: pic(z, true, false, true, false), data: z, steps: [] };
+      }
+      if (kind === 'count') {
+        const n = run(z, z.prog, z.fn).steps.length;
+        const wrong = [n + 1, n - 1, n + 2, n - 2, z.prog.length, n * 2].filter(v => v > 0 && v !== n).map(String);
+        return choice('How many squares does it move?', String(n), wrong, pic(z, true, false, true, false), z);
+      }
+      if (kind === 'order') {
+        const cards = z.prog.map(text);
+        if (new Set(cards).size < 2) return null;
+        const byText = {}; z.prog.forEach(t => { byText[text(t)] = t; });
+        return {
+          ask: 'Tap the cards in order to reach the ★', answer: cards.join(' '), cards, pic: pic(z, true, true, false, false), data: z, steps: [],
+          orderOk: got => { const r = end(z, got.map(s => byText[s]), z.fn); return !r.bump && r.e[0] === z.tx && r.e[1] === z.ty; }
+        };
+      }
+      // bug: one card turned the wrong way (needs at least 3 cards to be fair)
+      if (z.prog.length < 3) return null;
+      for (let i = 0; i < 60; i++) {
+        const k = R(z.prog.length), t = z.prog[k];
+        if (t.k !== 0 && t.k !== 2) continue;
+        const bad = z.prog.map(copy);
+        bad[k].d = (t.d + 1 + R(3)) % 4;
+        const r = end(z, bad, z.fn);
+        if (r.e[0] === z.tx && r.e[1] === z.ty && !r.bump) continue;
+        const shown = { ...z, prog: bad, spots: [] }, labels = bad.map((b, j) => (j + 1) + ': ' + text(b)), ans = labels[k];
+        const others = shuffle(labels.filter(x => x !== ans)).slice(0, 3);
+        others.push(ans);
+        return { ask: 'Which card is wrong?', answer: ans, choices: others.sort(), pic: pic(shown, true, true, true, true, z.prog), data: shown, steps: [] };
+      }
+      return null;
+    }
+    function makeQ(c, L) {
+      const kinds = c === 0 ? ['path', 'path', 'order'] : c === 1 ? ['path', 'spot', 'order'] : c === 2 ? ['path', 'spot', 'count', 'order'] : c === 3 ? ['path', 'spot', 'bug'] : ['path', 'spot', 'count'];
+      for (let i = 0; i < 40; i++) { const q = build(kinds[R(kinds.length)], c, L); if (q) return q; }
+      return build('path', c, L) || build('count', c, L);
+    }
+    return {
+      forTest(g) { const cur = MathGen.conceptOf(g), c = cur === 0 || Math.random() < 0.6 ? cur : R(cur); return makeQ(c, g); },
+      forPractice(c, g) { return makeQ(c, c === MathGen.conceptOf(g) ? g : MathGen.topGradeOf(c)); },
+      example(c, g) { const z = puzzle(c, c === MathGen.conceptOf(g) ? g : MathGen.topGradeOf(c)); return { ask: '', answer: '', pic: pic(z, true, true, true, false), data: z, steps: [] }; }
+    };
+  })();
+
+  // ================================================================ school: science
+  // questions from science.txt, plus some made up on the spot (metric and imperial units, speed, force, density,
+  // Ohm's law, element symbols, a circuit picture)
+  const ScienceGen = (() => {
+    let bank = [];
+    const R = n => Math.floor(Math.random() * n);
+    const N = n => n < 0 ? '−' + (-n) : String(n);
+    function Q(ask, answer, wrong, why) {
+      const w = [...new Set(wrong.filter(x => x !== answer))].slice(0, 3);
+      w.push(answer);
+      return { ask, answer, why, word: ask.length > 30, choices: shuffle(w), steps: [] };
+    }
+    const temp = () => {
+      const cs = [-10, 0, 5, 10, 15, 20, 25, 30, 35, 40, 100], c = cs[R(cs.length)], f = c * 9 / 5 + 32;
+      if (R(2) === 0) return Q(N(c) + ' °C = ? °F', N(f) + ' °F', [c + 32, f + 10, f - 18, c * 2].map(v => N(v) + ' °F'), '°F = °C × 9 ÷ 5 + 32');
+      return Q(N(f) + ' °F = ? °C', N(c) + ' °C', [f - 32, c + 10, c - 10, Math.trunc(f / 2)].map(v => N(v) + ' °C'), '°C = (°F − 32) × 5 ÷ 9');
+    };
+    const distance = () => {
+      const p = [[8, 5], [16, 10], [24, 15], [40, 25], [48, 30], [80, 50], [160, 100]][R(7)];
+      if (R(2) === 0) return Q('About how many miles is ' + p[0] + ' km?', p[1] + ' mi', [p[0], p[1] * 2, Math.trunc(p[0] * 16 / 10), p[1] + 10].map(v => v + ' mi'), '1 mile ≈ 1.6 km');
+      return Q('About how many km is ' + p[1] + ' miles?', p[0] + ' km', [p[1], Math.trunc(p[1] / 2), p[0] * 2, p[0] + 10].map(v => v + ' km'), '1 mile ≈ 1.6 km');
+    };
+    const mass = () => {
+      const p = [[5, 11], [10, 22], [20, 44], [50, 110], [100, 220]][R(5)];
+      if (R(2) === 0) return Q('About how many pounds is ' + p[0] + ' kg?', p[1] + ' lb', [p[0], Math.trunc(p[0] / 2), p[1] * 2, p[1] + 5].map(v => v + ' lb'), '1 kg ≈ 2.2 lb');
+      return Q('About how many kg is ' + p[1] + ' lb?', p[0] + ' kg', [p[1], p[1] * 2, p[0] * 2, p[0] + 5].map(v => v + ' kg'), '1 kg ≈ 2.2 lb');
+    };
+    const speed = () => { const s = 10 * (3 + R(9)), t = 2 + R(4); return Q('A car goes ' + s + ' km/h for ' + t + ' hours. How far does it go?', s * t + ' km', [s + t, s * t + s, s * (t - 1), Math.trunc(s / t)].map(v => v + ' km'), 'distance = speed × time = ' + s + ' × ' + t); };
+    const speedImp = () => { const v = 10 * (2 + R(6)), t = 2 + R(4), d = v * t; return Q('A train goes ' + d + ' miles in ' + t + ' hours. How fast is it?', v + ' mph', [d * t, d + t, v + 10, v * 2].map(x => x + ' mph'), 'speed = distance ÷ time = ' + d + ' ÷ ' + t); };
+    const symbol = () => {
+      const pool = Atoms.all.slice(0, 36), a = pool[R(pool.length)];
+      const like = pool.filter(x => x !== a && x.sym[0] === a.sym[0]).map(x => x.sym).concat(shuffle(pool.filter(x => x !== a)).map(x => x.sym));
+      return Q('What is the symbol for ' + a.name.toLowerCase() + '?', a.sym, like, a.name + ' is element ' + a.z + ': ' + a.sym);
+    };
+    const density = () => { const d = 1 + R(9), v = 10 * (1 + R(5)), m = d * v; return Q('A block has a mass of ' + m + ' g and a volume of ' + v + ' cm³. What is its density?', d + ' g/cm³', [m * v, m + v, d + 1, Math.max(1, d - 1)].map(x => x + ' g/cm³'), 'density = mass ÷ volume = ' + m + ' ÷ ' + v); };
+    const force = () => { const m = 2 + R(19), a = 2 + R(9); return Q('A ' + m + ' kg cart speeds up at ' + a + ' m/s². What force pushes it?', m * a + ' N', [m + a, m * a + m, m * (a - 1), m * a * 2].map(x => x + ' N'), 'F = m × a = ' + m + ' × ' + a); };
+    const ohm = () => { const i = 2 + R(4), r = 2 + R(11); return Q('A current of ' + i + ' A flows through ' + r + ' Ω. What is the voltage?', i * r + ' V', [i + r, r, i * r + i, i * r - i, i * r + 2].map(x => x + ' V'), 'V = I × R = ' + i + ' × ' + r); };
+    // four little circuits A-D: only one has a battery, a closed switch and an unbroken loop
+    const circuit = () => {
+      const kinds = shuffle([0, 1, 2, 3]), ans = 'ABCD'[kinds.indexOf(0)];
+      return { ask: 'Which bulb lights up?', answer: ans, choices: ['A', 'B', 'C', 'D'], why: 'A bulb lights only with a battery and an unbroken loop of wire.', steps: [], pic: () => circuitView(kinds) };
+    };
+    const GENS = [[6, 2, temp], [7, 3, distance], [8, 3, mass], [8, 3, circuit], [9, 3, speed], [10, 4, symbol], [13, 5, density], [14, 5, force], [14, 5, ohm], [13, 5, speedImp]];
+    function pick(c, L) {
+      let items = bank.filter(i => MathGen.conceptOf(i.g) === c && i.g <= L);
+      const gens = GENS.filter(g => g[1] === c && g[0] <= L);
+      let total = items.length + gens.length * 3;
+      if (!total) { items = bank.filter(i => i.g <= L); if (!items.length) items = bank; total = items.length; if (!total) return Q('science.txt is missing', 'ok', ['–', '·', '…'], ''); }
+      const k = R(total);
+      if (k >= items.length) return gens[Math.floor((k - items.length) / 3)][2]();
+      const it = items[k];
+      return Q(it.q, it.a, it.w, it.why);
+    }
+    return {
+      load(txt) {
+        bank = [];
+        for (const raw of txt.split(/\r?\n/)) {
+          const line = raw.trim();
+          if (!line || line.startsWith('#')) continue;
+          const f = line.split('|').map(s => s.trim());
+          const g = MathGen.Grades.indexOf(f[0]);
+          if (f.length < 4 || g < 0) continue;
+          bank.push({ g, q: f[1], a: f[2], w: f[3].split(';').map(s => s.trim()).filter(Boolean), why: f[4] || '' });
+        }
+      },
+      forTest(g) { const cur = MathGen.conceptOf(g), c = cur === 0 || Math.random() < 0.6 ? cur : R(cur); return pick(c, g); },
+      forPractice(c, g) { return pick(c, c === MathGen.conceptOf(g) ? g : MathGen.topGradeOf(c)); }
+    };
+  })();
+
+  function circuitView(kinds) {
+    const s = sv('svg', { class: 'circuits chalkmask', viewBox: '0 0 600 150', width: 600, height: 150 });
+    kinds.forEach((k, i) => {
+      const x0 = i * 150 + 20, y0 = 20, w = 110, h = 90, L = (a, b, c, d, cls) => sv('line', { x1: a, y1: b, x2: c, y2: d, class: cls || 'wire' }, s);
+      L(x0, y0, x0 + 40, y0); L(x0 + 70, y0, x0 + w, y0);
+      sv('circle', { cx: x0 + 40, cy: y0, r: 3, class: 'dot' }, s); sv('circle', { cx: x0 + 70, cy: y0, r: 3, class: 'dot' }, s);
+      if (k === 1) L(x0 + 40, y0, x0 + 66, y0 - 16); else L(x0 + 40, y0, x0 + 70, y0);
+      L(x0 + w, y0, x0 + w, y0 + 30);
+      sv('circle', { cx: x0 + w, cy: y0 + 45, r: 15, class: 'wire', fill: 'none' }, s);
+      L(x0 + w - 10, y0 + 35, x0 + w + 10, y0 + 55, 'thin'); L(x0 + w + 10, y0 + 35, x0 + w - 10, y0 + 55, 'thin');
+      L(x0 + w, y0 + 60, x0 + w, y0 + h);
+      if (k === 3) { L(x0, y0 + h, x0 + 45, y0 + h); L(x0 + 65, y0 + h, x0 + w, y0 + h); } else L(x0, y0 + h, x0 + w, y0 + h);
+      if (k === 2) L(x0, y0, x0, y0 + h);
+      else { L(x0, y0, x0, y0 + 38); L(x0 - 16, y0 + 38, x0 + 16, y0 + 38); L(x0 - 8, y0 + 50, x0 + 8, y0 + 50, 'thick'); L(x0, y0 + 50, x0, y0 + h); }
+      const t = sv('text', { x: x0 + w / 2, y: y0 + h + 30, class: 'spot', 'font-size': 26 }, s); t.textContent = 'ABCD'[i];
+    });
+    return s;
+  }
+
+  // ================================================================ school: subjects
+  const SUBJECTS = (() => {
+    const G = k => (Store.data.SchoolGrade || {})[k] || 0, P = k => (Store.data.SchoolProgress || {})[k] || 0;
+    const setG = k => v => { Store.data.SchoolGrade = Store.data.SchoolGrade || {}; Store.data.SchoolGrade[k] = v; };
+    const setP = k => v => { Store.data.SchoolProgress = Store.data.SchoolProgress || {}; Store.data.SchoolProgress[k] = v; };
+    return [
+      { key: 'math', icon: '+ −\n× ÷', learn: 'example', tabs: MathGen.Signs, getGrade: () => Store.data.MathGrade, setGrade: v => { Store.data.MathGrade = v; }, getProgress: () => Store.data.MathProgress, setProgress: v => { Store.data.MathProgress = v; }, forTest: g => MathGen.forTest(g), forPractice: (c, g) => MathGen.forPractice(c, g) },
+      { key: 'sci', icon: 'M38 12 H62 M43 12 V40 L22 82 Q19 89 27 89 H73 Q81 89 78 82 L57 40 V12 M29 68 H71 M45 76 A3 3 0 1 1 45.1 76 M56 58 A2.4 2.4 0 1 1 56.1 58', learn: 'practice', tabs: ['F', 'D', 'C', 'B', 'A', 'S'], getGrade: () => G('sci'), setGrade: setG('sci'), getProgress: () => P('sci'), setProgress: setP('sci'), forTest: g => ScienceGen.forTest(g), forPractice: (c, g) => ScienceGen.forPractice(c, g) },
+      { key: 'code', icon: 'M34 28 L14 50 L34 72 M66 28 L86 50 L66 72 M58 22 L42 78', learn: 'run', tabs: ['→', '↑→', '2×', '→|', '★', '★★'], getGrade: () => G('code'), setGrade: setG('code'), getProgress: () => P('code'), setProgress: setP('code'), forTest: g => CodeGen.forTest(g), forPractice: (c, g) => CodeGen.forPractice(c, g) },
+      // not built yet: faint on the board and blank on the report card
+      { key: 'eng', icon: 'M80 10 C52 18 33 44 28 76 L24 90 M80 10 C76 40 58 62 31 73 M41 51 L55 47 M35 63 L49 59' },
+      { key: 'hist', icon: 'M26 10 H74 M26 90 H74 M32 10 C32 38 50 42 50 50 C50 58 32 62 32 90 M68 10 C68 38 50 42 50 50 C50 58 68 62 68 90 M40 82 Q50 72 60 82' }
+    ];
+  })();
+  const ready = s => !!s.forTest;
+
+  // a subject's sign in chalk (or, on the report card, in marker)
+  function schoolIcon(s, size, chalkOn) {
+    if (!s.icon.startsWith('M')) {
+      const t = el('div', chalkOn ? 'chalk csign' : 'marker msign', null, s.icon);
+      t.style.fontSize = size * (chalkOn ? 0.8 : 0.55) + 'px';
+      return t;
+    }
+    const svg = sv('svg', { viewBox: '0 0 100 100', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': chalkOn ? 6.5 : 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: chalkOn ? 'chalkmask' : '' });
+    sv('path', { d: s.icon }, svg);
+    return svg;
+  }
+
+  // ================================================================ school: shared pieces of the subject screens
+  // big chalk boxes (2 or 4), easy to hit with a thumb (keys 1-4 on a computer)
   class Choices {
-    constructor(parent) {
-      this.el = el('div', 'choices', parent);
-      this.boxes = [0, 1, 2, 3].map(i => {
+    constructor(parent) { this.el = el('div', 'choices', parent); this.boxes = []; this.locked = false; this.picked = null; }
+    show(q) {
+      this.q = q; this.locked = false;
+      this.el.innerHTML = '';
+      this.boxes = q.choices.map((c, i) => {
         const b = el('div', 'cbox', this.el);
+        chalk('ctext', b, c);
         b.addEventListener('click', e => { e.stopPropagation(); if (!this.locked && this.picked) this.picked(i); });
         return b;
       });
-      this.locked = false; this.picked = null;
-    }
-    show(q) {
-      this.q = q; this.locked = false;
-      this.boxes.forEach((b, i) => { b.className = 'cbox'; b.innerHTML = ''; chalk('ctext', b, q.choices[i]); });
     }
     get right() { return this.q.choices.indexOf(this.q.answer); }
-    // green if right; if wrong, red, with the right one in green
     mark(i) {
       this.locked = true;
       this.boxes[this.right].classList.add('ok');
@@ -3890,84 +4247,124 @@
       return i === this.right;
     }
   }
+
+  // tap-to-order: shuffled chalk cards below; tap them in order to build the row above (tap a placed card to take it back)
+  class OrderBoard {
+    constructor(parent) {
+      this.el = el('div', 'orderboard', parent);
+      this.placed = el('div', 'placed', this.el);
+      this.pool = el('div', 'pool', this.el);
+      this.done = null; this.locked = false;
+    }
+    show(cards) {
+      this.locked = false; this.order = [];
+      this.placed.innerHTML = ''; this.pool.innerHTML = '';
+      let mixed;
+      do mixed = shuffle(cards.slice()); while (cards.length > 1 && mixed.join('\u0001') === cards.join('\u0001'));
+      for (const s of mixed) {
+        const c = el('div', 'pcard', this.pool);
+        chalk(null, c, s);
+        c.addEventListener('click', e => {
+          e.stopPropagation();
+          if (this.locked) return;
+          if (c.parentNode === this.pool) { this.placed.appendChild(c); this.order.push(s); }
+          else { const i = [...this.placed.children].indexOf(c); this.order.splice(i, 1); this.pool.appendChild(c); }
+          if (!this.pool.children.length && this.done) this.done(this.order.slice());
+        });
+      }
+    }
+    mark(ok) { this.locked = true; for (const c of this.placed.children) c.classList.add(ok ? 'ok' : 'bad'); }
+  }
+
   function questionEl(q, parent) {
-    const d = chalk('cq' + (q.word ? ' word' : ''), parent, q.ask);
-    return d;
+    const box = el('div', 'qwrap', parent);
+    if (q.ask) chalk('cq' + (q.word ? ' word' : '') + (q.pic ? ' small' : ''), box, q.ask);
+    if (q.pic) box.appendChild(q.pic());
+    return box;
   }
   function progressBar(parent) {
     const b = el('div', 'cbar', parent), f = el('div', 'fill', b);
     return { set(p, anim) { f.style.transition = anim ? 'width .9s cubic-bezier(.2,.7,.3,1)' : 'none'; f.style.width = Math.max(0, Math.min(100, p)) + '%'; } };
   }
 
-  class MathMenu extends Screen {
-    constructor() {
+  // a subject's menu: your grade, learn, test
+  class SubjectMenu extends Screen {
+    constructor(subject) {
       super('school');
+      this.subject = subject;
       chalkBoard(this.root);
       const c = el('div', 'center', this.root);
+      const ic = el('div', 'micon', c); ic.appendChild(schoolIcon(subject, 64, true));
       this.grade = chalk('cgrade', c);
       this.bar = progressBar(c);
       const row = el('div', 'row crow', c);
-      chalkWord('learn', row, () => Shell.go(new MathLearn()));
-      chalkWord('test', row, () => Shell.go(new MathTest()));
+      chalkWord('learn', row, () => Shell.go(new SubjectLearn(subject)));
+      chalkWord('test', row, () => Shell.go(new SubjectTest(subject)));
     }
-    enter() { this.grade.textContent = MathGen.Grades[Store.data.MathGrade]; this.bar.set(Store.data.MathProgress, false); }
+    enter() { this.grade.textContent = MathGen.Grades[this.subject.getGrade()]; this.bar.set(this.subject.getProgress(), false); }
     key(k) {
-      if (k === '1') Shell.go(new MathLearn()); else if (k === '2') Shell.go(new MathTest()); else return false;
+      if (k === '1') Shell.go(new SubjectLearn(this.subject)); else if (k === '2') Shell.go(new SubjectTest(this.subject)); else return false;
       return true;
     }
   }
 
-  // learn: a worked example step by step, then untimed practice; the signs at the bottom are the ideas reached
-  class MathLearn extends Screen {
-    constructor() {
+  // learn: math a worked example step by step; coding watch a program run; science straight to practice.
+  // Practice is untimed; a miss shows the steps, the why, or the robot acting out the right program.
+  class SubjectLearn extends Screen {
+    constructor(subject) {
       super('school');
+      this.subject = subject;
       chalkBoard(this.root);
       this.page = el('div', 'mpage', this.root);
       this.qbox = el('div', 'qbox', this.page);
       this.steps = el('div', 'csteps', this.page);
       this.choices = new Choices(this.page);
       this.choices.picked = i => this.pick(i);
+      this.order = new OrderBoard(this.page);
+      this.order.done = got => this.ordered(got);
       this.tabs = el('div', 'ctabs', this.root);
-      this.concept = MathGen.conceptOf(Store.data.MathGrade);
+      this.concept = MathGen.conceptOf(subject.getGrade());
       this.root.addEventListener('click', () => this.advance());
       this.timer = 0;
       this.buildTabs();
     }
     buildTabs() {
       this.tabs.innerHTML = '';
-      for (let c = 0; c <= MathGen.conceptOf(Store.data.MathGrade); c++) {
-        const t = chalkWord(MathGen.Signs[c], this.tabs, () => { this.concept = c; this.buildTabs(); this.example(); });
+      for (let c = 0; c <= MathGen.conceptOf(this.subject.getGrade()); c++) {
+        const t = chalkWord(this.subject.tabs[c], this.tabs, () => { this.concept = c; this.buildTabs(); this.start(); });
         if (c === this.concept) t.classList.add('on');
       }
     }
-    enter(first) { if (first) this.example(); }
-    closed() { clearTimeout(this.timer); }
-    example() {
-      clearTimeout(this.timer);
-      this.st = 'example';
-      this.q = MathGen.forPractice(this.concept, Store.data.MathGrade);
-      this.qbox.innerHTML = ''; questionEl(this.q, this.qbox);
-      this.steps.innerHTML = ''; this.shown = 0;
-      this.choices.el.style.display = 'none';
-    }
-    line(s, cls) { chalk('cstep' + (cls ? ' ' + cls : ''), this.steps, s); }
-    practice() {
-      clearTimeout(this.timer);
-      this.st = 'practice';
-      this.q = MathGen.forPractice(this.concept, Store.data.MathGrade);
-      this.qbox.innerHTML = ''; questionEl(this.q, this.qbox);
+    enter(first) { if (first) this.start(); }
+    closed() { clearTimeout(this.timer); if (this.runner) this.runner.stop(); }
+    start() { if (this.subject.learn === 'example') this.example(); else if (this.subject.learn === 'run') this.runExample(); else this.practice(); }
+    show(q, withChoices) {
+      this.q = q;
+      if (this.runner) this.runner.stop();
+      this.runner = null;
+      this.qbox.innerHTML = ''; questionEl(q, this.qbox);
       this.steps.innerHTML = '';
-      this.choices.el.style.display = '';
-      this.choices.show(this.q);
+      const ord = !!q.cards;
+      this.choices.el.style.display = withChoices && !ord ? '' : 'none';
+      this.order.el.style.display = withChoices && ord ? '' : 'none';
+      if (withChoices) { if (ord) this.order.show(q.cards); else this.choices.show(q); }
     }
-    pick(i) {
-      if (this.st !== 'practice') return;
-      if (this.choices.mark(i)) { this.timer = setTimeout(() => this.practice(), 500); return; }
+    example() { clearTimeout(this.timer); this.st = 'example'; this.show(this.subject.forPractice(this.concept, this.subject.getGrade()), false); this.shown = 0; }
+    runExample() { clearTimeout(this.timer); this.st = 'example'; const q = CodeGen.example(this.concept, this.subject.getGrade()); this.show(q, false); this.runner = q.data.runner; }
+    line(s, cls) { chalk('cstep' + (cls ? ' ' + cls : ''), this.steps, s); }
+    practice() { clearTimeout(this.timer); this.st = 'practice'; this.show(this.subject.forPractice(this.concept, this.subject.getGrade()), true); }
+    pick(i) { if (this.st !== 'practice') return; if (this.choices.mark(i)) { this.timer = setTimeout(() => this.practice(), 500); return; } this.missed(); }
+    ordered(got) { if (this.st !== 'practice') return; const ok = this.q.orderOk(got); this.order.mark(ok); if (ok) { this.timer = setTimeout(() => this.practice(), 500); return; } this.missed(); }
+    missed() {
       this.st = 'missed';
-      for (const s of this.q.steps) this.line(s);
+      if (this.q.cards) this.line(this.q.cards.join('  '), 'g');
+      for (const s of this.q.steps || []) this.line(s);
+      if (this.q.why) this.line(this.q.why, 'dim');
+      if (this.q.data && this.q.data.runner) this.q.data.runner.play();
     }
     advance() {
       if (this.st === 'example') {
+        if (this.runner) { if (!this.runner.step()) this.practice(); return; }
         if (this.shown < this.q.steps.length) this.line(this.q.steps[this.shown]);
         else if (this.shown === this.q.steps.length) this.line('= ' + this.q.answer, 'y');
         else { this.practice(); return; }
@@ -3975,19 +4372,21 @@
       } else if (this.st === 'missed') this.practice();
     }
     key(k) {
-      if (this.st === 'practice' && k >= '1' && k <= '4') { this.pick(+k - 1); return true; }
+      if (this.st === 'practice' && !this.q.cards && k >= '1' && k <= '4' && +k <= this.q.choices.length) { this.pick(+k - 1); return true; }
       if (k === 'Enter' || k === ' ') { this.advance(); return true; }
       return false;
     }
   }
 
   // test: 10 questions against the clock
-  class MathTest extends Screen {
-    constructor() {
+  class SubjectTest extends Screen {
+    constructor(subject) {
       super('school');
+      this.subject = subject;
       chalkBoard(this.root);
-      this.grade = Store.data.MathGrade;
+      this.grade = subject.getGrade();
       this.ready = el('div', 'center', this.root);
+      const ic = el('div', 'micon', this.ready); ic.appendChild(schoolIcon(subject, 56, true));
       chalk('cgrade', this.ready, MathGen.Grades[this.grade]);
       const play = el('div', 'cplay', this.ready, '▶');
       play.addEventListener('click', e => { e.stopPropagation(); this.begin(); });
@@ -3996,6 +4395,8 @@
       this.qbox = el('div', 'qbox', this.page);
       this.choices = new Choices(this.page);
       this.choices.picked = i => this.pick(i);
+      this.order = new OrderBoard(this.page);
+      this.order.done = got => this.ordered(got);
       this.done = el('div', 'cdone', this.root);
       this.root.addEventListener('click', () => { if (this.st === 'done') Shell.backOne(); });
       this.tick = 0; this.after = 0;
@@ -4010,7 +4411,7 @@
       this.done.style.display = s === 'done' ? '' : 'none';
     }
     begin() {
-      this.at = 0; this.score = 0; this.missed = [];
+      this.at = 0; this.score = 0; this.missed = []; this.asked = [];
       this.dots.innerHTML = '';
       for (let i = 0; i < 10; i++) el('span', null, this.dots);
       this.only('run');
@@ -4019,51 +4420,80 @@
       this.tick = setInterval(() => this.onTick(), 200);
       this.ask();
     }
-    ask() { this.q = MathGen.forTest(this.grade); this.qbox.innerHTML = ''; questionEl(this.q, this.qbox); this.choices.show(this.q); }
+    ask() {
+      // no question twice in one test
+      for (let i = 0; i < 12; i++) { this.q = this.subject.forTest(this.grade); if (!this.asked.some(x => x.ask === this.q.ask && x.answer === this.q.answer)) break; }
+      this.asked.push(this.q);
+      this.qbox.innerHTML = ''; questionEl(this.q, this.qbox);
+      const ord = !!this.q.cards;
+      this.choices.el.style.display = ord ? 'none' : '';
+      this.order.el.style.display = ord ? '' : 'none';
+      if (ord) this.order.show(this.q.cards); else this.choices.show(this.q);
+    }
     onTick() {
       if (this.st !== 'run') return;
       const rem = MathGen.testSecs(this.grade) - (secsNow() - this.start);
       if (rem <= 0) { this.finish(); return; }
       this.setTimer(clock(Math.ceil(rem)), rem <= 10 ? CHALK.yellow : null);
     }
-    pick(i) {
-      if (this.st !== 'run' || this.choices.locked) return;
-      const ok = this.choices.mark(i);
+    markDot(ok, pick) {
       this.dots.children[this.at].className = ok ? 'ok' : 'bad';
-      if (ok) this.score++; else this.missed.push([this.q, this.q.choices[i]]);
+      if (ok) this.score++; else this.missed.push([this.q, pick]);
       this.after = setTimeout(() => { this.at++; if (this.at >= 10) this.finish(); else this.ask(); }, 420);
     }
+    pick(i) { if (this.st !== 'run' || this.choices.locked) return; this.markDot(this.choices.mark(i), this.q.choices[i]); }
+    ordered(got) { if (this.st !== 'run' || this.order.locked) return; const ok = this.q.orderOk(got); this.order.mark(ok); this.markDot(ok, got.join(' ')); }
     // the score, the grade bar filling (or a new grade), and the questions you missed
     finish() {
       clearInterval(this.tick); clearTimeout(this.after);
-      const d = Store.data, was = d.MathGrade, pctWas = d.MathProgress;
+      const s = this.subject, was = s.getGrade(), pctWas = s.getProgress();
       let up = this.score === 10;
-      if (!up) { d.MathProgress = Math.min(100, d.MathProgress + MathGen.progressFor(this.score)); if (d.MathProgress >= 100) up = true; }
-      if (up && d.MathGrade < MathGen.Top) { d.MathGrade++; d.MathProgress = 0; } else if (up) d.MathProgress = 100;
+      if (!up) { s.setProgress(Math.min(100, s.getProgress() + MathGen.progressFor(this.score))); if (s.getProgress() >= 100) up = true; }
+      if (up && s.getGrade() < MathGen.Top) { s.setGrade(s.getGrade() + 1); s.setProgress(0); } else if (up) s.setProgress(100);
       Store.save();
       this.setTimer(time(secsNow() - this.start), this.score === 10 ? CHALK.green : null);
       const box = this.done;
       box.innerHTML = '';
-      const s = chalk('cscore', box, this.score + ' / 10');
-      if (this.score === 10) s.style.color = CHALK.green;
-      const g = chalk('cgrade small', box, MathGen.Grades[d.MathGrade]);
-      const bar = progressBar(box), moved = d.MathGrade !== was;
+      const sc = chalk('cscore', box, this.score + ' / 10');
+      if (this.score === 10) sc.style.color = CHALK.green;
+      const g = chalk('cgrade small', box, MathGen.Grades[s.getGrade()]);
+      const bar = progressBar(box), moved = s.getGrade() !== was;
       bar.set(moved ? 0 : pctWas, false);
-      requestAnimationFrame(() => requestAnimationFrame(() => bar.set(d.MathProgress, true)));
+      requestAnimationFrame(() => requestAnimationFrame(() => bar.set(s.getProgress(), true)));
       if (moved) g.classList.add('pop');
       for (const [q, pick] of this.missed) {
         const line = el('div', 'cmiss', box);
-        chalk(null, line, (q.word ? q.ask : q.ask.replace('\n', '   ')) + '   = ' + q.answer);
+        chalk(null, line, (q.word ? q.ask : q.ask.replace('\n', '   ')) + '   = ' + (q.cards ? q.cards.join(' ') : q.answer));
         chalk('struck', line, pick);
       }
       this.only('done');
     }
     key(k) {
       if (this.st === 'ready' && (k === 'Enter' || k === ' ')) { this.begin(); return true; }
-      if (this.st === 'run' && k >= '1' && k <= '4') { this.pick(+k - 1); return true; }
+      if (this.st === 'run' && !this.q.cards && k >= '1' && k <= '4' && +k <= this.q.choices.length) { this.pick(+k - 1); return true; }
       if (this.st === 'done' && (k === 'Enter' || k === ' ')) { Shell.backOne(); return true; }
       return false;
     }
+  }
+
+  // the report card: lined paper with every subject's grade in red marker and a marker bar toward the next grade
+  class ReportCard extends Screen {
+    constructor() {
+      super('plain');
+      this.root.classList.add('report');
+      const sheet = el('div', 'sheet', this.root);
+      el('div', 'rname marker', sheet, Store.current);
+      for (const s of SUBJECTS) {
+        const row = el('div', 'rrow' + (ready(s) ? '' : ' off'), sheet);
+        const ic = el('div', 'ricon', row); ic.appendChild(schoolIcon(s, 44, false));
+        if (ready(s)) {
+          el('div', 'rgrade marker', row, MathGen.Grades[s.getGrade()]);
+          const bar = el('div', 'rbar', row); el('div', 'rfill', bar).style.width = s.getProgress() + '%';
+        } else el('div', 'rblank', row);
+      }
+      this.root.addEventListener('click', () => Shell.backOne());
+    }
+    key(k) { if (k === 'Enter' || k === ' ') { Shell.backOne(); return true; } return false; }
   }
 
   // ================================================================ data, keys, keypad, start
@@ -4106,7 +4536,8 @@
     if (Store.list.profiles.length > 1) Shell.go(new Profiles());
     else { Store.use(Store.list.profiles[0].name); Shell.go(new Home()); }
     try {
-      const [pi, help, words] = await Promise.all(['pi.txt', 'help.txt', 'words.txt'].map(f => fetch(f).then(r => r.ok ? r.text() : '')));
+      const [pi, help, words, science] = await Promise.all(['pi.txt', 'help.txt', 'words.txt', 'science.txt'].map(f => fetch(f).then(r => r.ok ? r.text() : '')));
+      ScienceGen.load(science);
       let d = pi.replace(/\D/g, '');
       if (d.startsWith('31415')) d = d.slice(1);
       Data.pi = d; Data.help = help;

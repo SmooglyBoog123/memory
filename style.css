@@ -382,6 +382,69 @@ svg.ptable text.m { text-anchor: middle; fill: #66787C; }
   .cbox:not(.ok):not(.bad):hover { background: rgba(255, 255, 255, .07); }
 }
 
+/* school: the dial's chalk lines, faint subjects, and the pieces of coding and science */
+.chalkmask { -webkit-mask-image: var(--grain); mask-image: var(--grain); -webkit-mask-size: 160px; mask-size: 160px; }
+svg.spokes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+svg.spokes line { stroke: rgba(236, 233, 224, .44); stroke-width: 2.4; stroke-linecap: round; }
+.hglyph.off > * { opacity: .28; }
+.micon { color: var(--mute); margin-bottom: 8px; line-height: 0; }
+.micon .csign { line-height: 1.25; }
+.qwrap { display: flex; flex-direction: column; align-items: center; }
+.cq.small { font-size: min(40px, 7vw); margin-bottom: 10px; }
+.codepic { display: flex; flex-direction: column; align-items: center; }
+.fnline { color: var(--accent); font-size: 28px; margin-bottom: 6px; }
+svg.codegrid { max-width: min(380px, 80vw); height: auto; }
+svg.codegrid .gl { stroke: rgba(236, 233, 224, .3); stroke-width: 1.2; }
+svg.codegrid .wl { fill: rgba(236, 233, 224, .2); stroke: rgba(236, 233, 224, .67); stroke-width: 2; }
+svg.codegrid .wx { stroke: rgba(236, 233, 224, .67); stroke-width: 2; fill: none; }
+svg.codegrid .gstar { fill: #F1D27A; transition: fill .3s; }
+svg.codegrid .gstar.reached { fill: #A8E0A0; }
+svg.codegrid .trail { fill: none; stroke: rgba(241, 210, 122, .6); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+svg.codegrid .robot { fill: #ECE9E0; }
+svg.codegrid .eye { fill: #1F2725; }
+svg .spot { fill: #F1D27A; font-family: "Chalkboard SE", "Ink Free", "Segoe Print", cursive; font-weight: 700; text-anchor: middle; }
+svg.circuits { max-width: 92vw; height: auto; }
+svg.circuits .wire { stroke: #ECE9E0; stroke-width: 3; stroke-linecap: round; fill: none; }
+svg.circuits .thin { stroke: #ECE9E0; stroke-width: 2; stroke-linecap: round; }
+svg.circuits .thick { stroke: #ECE9E0; stroke-width: 5; stroke-linecap: round; }
+svg.circuits .dot { fill: #ECE9E0; }
+.progrow, .orderboard .placed, .orderboard .pool { display: flex; flex-wrap: wrap; justify-content: center; }
+.progrow { margin-top: 10px; }
+.pcard { min-width: 58px; height: 58px; margin: 5px; padding: 0 10px; border: 2.2px solid rgba(236, 233, 224, .55); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 28px; transition: border-color .15s; }
+.pcard.lit { border-color: var(--accent); }
+.pcard.ok { border-color: #A8E0A0; }
+.pcard.bad { border-color: #F2918A; }
+.orderboard { margin-top: 12px; }
+.orderboard .placed { min-height: 72px; min-width: min(360px, 86vw); border-bottom: 2px solid rgba(236, 233, 224, .33); padding-bottom: 6px; }
+.orderboard .pool { margin-top: 14px; }
+.orderboard .pcard { cursor: pointer; width: 64px; height: 64px; }
+.cstep.g { color: #A8E0A0; }
+.cstep.dim { color: var(--mute); font-size: min(26px, 5vw); }
+
+/* the report card: lined paper, red marker */
+.report { background: #FBF7EC repeating-linear-gradient(to bottom, transparent 0 39px, #C8D7EC 39px 40px); }
+.report::before { content: ''; position: absolute; top: 0; bottom: 0; left: 92px; width: 1.6px; background: #E9A4A0; }
+.report .sheet { position: absolute; inset: calc(var(--top) + 80px) 20px 20px 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.marker { font-family: "Marker Felt", "Ink Free", "Segoe Print", cursive; font-weight: 700; }
+.report .rname { font-size: 34px; color: #2B3A55; margin-bottom: 22px; }
+.report .rrow { display: grid; grid-template-columns: 90px 100px 200px; align-items: center; height: 80px; }
+.report .ricon { color: #2B3A55; display: flex; justify-content: center; line-height: 0; }
+.report .rrow.off .ricon { color: #C9C4B6; }
+.report .msign { line-height: 1.2; text-align: center; white-space: pre-line; }
+.report .rgrade { font-size: 50px; color: #C8362F; text-align: center; }
+.report .rbar { height: 14px; border: 2px solid rgba(200, 54, 47, .8); border-radius: 7px; overflow: hidden; }
+.report .rfill { height: 100%; background: rgba(200, 54, 47, .85); }
+.report .rblank { height: 2px; background: #C9C4B6; width: 70px; margin: 18px 15px 0; }
+@media (max-width: 640px) {
+  .report::before { left: 36px; }
+  .report .sheet { inset: calc(var(--top) + 80px) 10px 20px 46px; }
+  .report .rrow { grid-template-columns: 64px 76px minmax(0, 150px); height: 70px; }
+  .report .rgrade { font-size: 40px; }
+  .pcard { min-width: 50px; height: 50px; font-size: 24px; margin: 4px; }
+  .orderboard .pcard { width: 56px; height: 56px; }
+  .fnline { font-size: 22px; }
+}
+
 /* maze */
 .mazecv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .mdots { position: absolute; left: 0; right: 0; top: calc(var(--top) + 64px); display: flex; justify-content: center; gap: 8px; pointer-events: none; }
