@@ -326,6 +326,10 @@ svg.ptable text.m { text-anchor: middle; fill: #66787C; }
 .way.tr { right: 10px; top: calc(var(--top) + 10px); }
 .w-school .way.tl { left: 18px; top: calc(var(--top) + 18px); }
 @media (hover: hover) { .way:hover { color: var(--ink); } }
+/* moving between worlds: the world isn't cut off at the screen's edges, and the corner buttons fade */
+.screen.roam, .screen.roam svg.quad { overflow: visible; }
+#back, #corner-r, #timer { transition: opacity .3s ease-out, color .15s; }
+body.travel #back, body.travel #corner-r, body.travel #timer { opacity: 0; pointer-events: none; transition: opacity .2s ease-in; }
 .darkfade { position: fixed; inset: 0; background: #0B0D10; opacity: 0; transition: opacity .52s ease-in; z-index: 30; pointer-events: auto; }
 .dial.dark { background: rgba(38, 44, 53, .95); box-shadow: 0 3px 18px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .2); }
 .dial.dark .needle, .dial.dark .hub { background: #E7EAEE; }

@@ -250,16 +250,40 @@
     travel(to, dir) {
       const from = this.current;
       if (!from) { this.restart(to); return; }
+      if (this.traveling) return;
+      this.traveling = true;
+      const DARK = '#0B0D10', fromColor = THEMES[from.theme].home, toColor = THEMES[to.theme].home;
       const dark = el('div', 'darkfade', $('#app'));
       const dx = innerWidth * 0.4, dy = innerHeight * 0.4;
+      // the world carries on past the screen's edges while it moves, so no hard edge shows (like the computer)
+      const open = r => { r.classList.add('roam'); };
+      const shut = r => { r.classList.remove('roam'); r.style.transition = ''; r.style.transform = ''; };
+      // the corner buttons fade away with the view, and the phone's status bar darkens and lightens with it
+      document.body.classList.add('travel');
+      const bar = (a, b, ms, ease) => {
+        const t0 = performance.now();
+        const step = t => {
+          const p = Math.min(1, (t - t0) / ms);
+          const m = $('meta[name=theme-color]');
+          if (m) m.content = mix(a, b, ease(p));
+          if (p < 1 && this.traveling) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      };
+      open(from.root);
       from.root.style.transition = 'transform .52s ease-in';
       void dark.offsetWidth;
       from.root.style.transform = 'translate(' + (-dir[0] * dx) + 'px,' + (-dir[1] * dy) + 'px)';
       dark.style.opacity = 1;
+      bar(fromColor, DARK, 520, p => p * p);
       setTimeout(() => {
+        shut(from.root);
         this.restart(to);
-        setPage(THEMES[to.theme].home, true);
+        setPage(toColor, true);
+        const m = $('meta[name=theme-color]');
+        if (m) m.content = DARK;
         const r = to.root;
+        open(r);
         r.style.transition = 'none';
         r.style.transform = 'translate(' + (dir[0] * dx) + 'px,' + (dir[1] * dy) + 'px)';
         void r.offsetWidth;
@@ -267,7 +291,12 @@
         r.style.transform = '';
         dark.style.transition = 'opacity .6s ease-out';
         dark.style.opacity = 0;
-        setTimeout(() => dark.remove(), 650);
+        document.body.classList.remove('travel');
+        bar(DARK, toColor, 600, p => 1 - (1 - p) * (1 - p));
+        setTimeout(() => {
+          dark.remove(); shut(r); this.traveling = false;
+          if (m) m.content = toColor;
+        }, 650);
       }, 530);
     },
     switchProfile() { Store.save(); this.restart(new Profiles()); },
@@ -576,7 +605,8 @@
         const th = THEMES[this.world.slots[q]];
         const fill = q === this.lit && this.lift > 0 ? mix(th.home, th.bg, this.lift) : th.home;
         this.polys[q].setAttribute('fill', fill);
-        if (this.n === 1) { this.polys[q].setAttribute('points', '0,0 ' + w + ',0 ' + w + ',' + h + ' 0,' + h); continue; }
+        // (one slice: drawn well past the edges, so it has no edge when the view moves between worlds)
+        if (this.n === 1) { this.polys[q].setAttribute('points', -w + ',' + -h + ' ' + 2 * w + ',' + -h + ' ' + 2 * w + ',' + 2 * h + ' ' + -w + ',' + 2 * h); continue; }
         const pts = [c];
         for (let s = 0; s <= 2; s++) { const a = this.wheel.edge(q) + this.wheel.step * s / 2; pts.push([c[0] + Math.cos(a) * w * L, c[1] + Math.sin(a) * h * L]); }
         this.polys[q].setAttribute('points', pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
