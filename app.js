@@ -164,7 +164,7 @@
     fix(d) {
       const def = { PiTest: [], PiUnlocked: 1, PiBest: {}, CardTest: {}, CardUnlocked: 1, CardBest: {}, PiPos: 0, PiStep: 1, CardSecs: 60,
         NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {}, Satellite: false,
-        ElemTest: {}, ElemUnlocked: 1, ElemBest: {}, WordTest: {}, WordUnlocked: 1, WordBest: {}, WordSecs: 120, MajorBest: {},
+        ElemTest: {}, ElemTimed: {}, ElemUnlocked: 1, ElemBest: {}, WordTest: {}, WordUnlocked: 1, WordBest: {}, WordSecs: 120, MajorBest: {},
         MazeBest: 0, TilesTime: {}, TilesMoves: {}, MathGrade: 0, MathProgress: 0, SchoolGrade: {}, SchoolProgress: {} };
       for (const k in def) if (d[k] == null) d[k] = def[k];
       if ([1, 5, 10, 100].indexOf(d.PiStep) < 0) d.PiStep = 1;
@@ -187,7 +187,7 @@
       if (cards) { d.CardTest = {}; d.CardUnlocked = 1; d.CardBest = {}; }
       if (num) { d.NumTest = {}; d.NumUnlocked = 1; d.NumBest = {}; }
       if (geo) d.GeoBest = {};
-      if (elem) { d.ElemTest = {}; d.ElemUnlocked = 1; d.ElemBest = {}; }
+      if (elem) { d.ElemTest = {}; d.ElemTimed = {}; d.ElemUnlocked = 1; d.ElemBest = {}; }
       if (words) { d.WordTest = {}; d.WordUnlocked = 1; d.WordBest = {}; }
       this.save();
     }
@@ -2753,18 +2753,42 @@
       this.play = el('div', 'play', this.root, '▶');
       this.play.addEventListener('click', e => { e.stopPropagation(); this.begin(); });
       this.note = el('div', 'qnote', this.root);
+      // levels: a thin line along the top that fills as you answer
+      this.progress = el('div', 'qprogress', this.root);
+      this.progressFill = el('div', null, this.progress);
+      // tests: a top 10 beside ▶ and the score
+      this.list = new ScoreList(this.root);
+      this.list.visible = false;
       this.st = 'study'; this.qs = []; this.at = 0; this.score = 0; this.misses = 0; this.tick = 0;
     }
-    enter(first) { if (first) { if (this.level > 0) this.showStudy(); else this.begin(); } }
+    static get levelMax() { return 15; }
+    static get testSecs() { return 60; }
+    // tests (not levels) count down 60 seconds: as many right as you can
+    get timed() { return this.level === 0; }
+    get scores() { const d = Store.data.ElemTimed; return d[this.mode] || (d[this.mode] = []); }
+    setProgress(done, animate) {
+      const f = this.progressFill;
+      if (!animate) { f.style.transition = 'none'; void f.offsetWidth; }
+      f.style.transform = 'scaleX(' + done / Math.max(1, this.qs.length) + ')';
+      if (!animate) { void f.offsetWidth; f.style.transition = ''; }
+    }
+    // a level shows its elements first; a test waits for ▶ with its top 10 beside it
+    enter(first) { if (first) this.showStudy(); }
     closed() { clearInterval(this.tick); }
     only(s) {
       this.st = s;
-      const run = s === 'run' || s === 'wait';
+      const run = s === 'run' || s === 'wait', waiting = s === 'study' || s === 'done';
       if (this.asker) this.asker.visible(run);
       this.study.style.display = s === 'study' ? '' : 'none';
       this.play.style.display = s === 'study' && !this.study.children.length ? '' : 'none';
-      this.big.style.display = s === 'done' && !this.click ? '' : 'none';
-      if (this.prompt) this.prompt.style.pointerEvents = s === 'done' ? 'auto' : 'none';
+      this.big.style.display = s === 'done' && (!this.click || this.timed) ? '' : 'none';
+      if (this.prompt) {
+        this.prompt.style.pointerEvents = s === 'done' ? 'auto' : 'none';
+        this.prompt.style.display = this.timed && waiting ? 'none' : '';
+      }
+      this.list.visible = this.timed && waiting;
+      this.root.classList.toggle('listing', this.timed && waiting);
+      this.progress.style.display = this.level > 0 && s !== 'study' ? '' : 'none';
     }
     // a level shows its 5 new elements first (an exam just waits for ▶)
     showStudy() {
@@ -2774,9 +2798,10 @@
         const size = Math.min(150, Math.floor((innerWidth - 40) / (innerWidth > 640 ? 5 : 3)) - 12);
         for (const a of Atoms.levelAtoms(this.level)) atomTile(a, size, this.study);
       }
+      if (this.timed) this.list.show(this.scores, -1, null);
       this.only('study');
       this.note.textContent = '';
-      this.setTimer('', null);
+      this.setTimer(this.timed ? clock(ElemQuiz.testSecs) : '', null);
     }
     begin() {
       const kinds = ['number', 'symbol', 'name', 'click'];
@@ -2787,16 +2812,27 @@
         else for (const a of pool) for (let k = 0; k < 3; k++) this.qs.push({ a, kind: k });
       } else for (const a of Atoms.all) this.qs.push({ a, kind: kinds.indexOf(this.mode) });
       shuffle(this.qs);
+      // a level is never longer than 15 questions (an exam: a random mix of the elements so far)
+      if (this.level > 0 && this.qs.length > ElemQuiz.levelMax) this.qs.length = ElemQuiz.levelMax;
       this.at = 0; this.score = 0; this.misses = 0;
       if (this.asker) this.asker.clear();
       if (this.table) this.table.clearMarks();
       this.note.textContent = '';
       if (this.prompt) this.prompt.style.color = 'var(--ink)';
+      this.setProgress(0, false);
       this.only('run');
       this.start = secsNow();
       clearInterval(this.tick);
-      this.tick = setInterval(() => { if (this.st === 'run' || this.st === 'wait') this.setTimer(clock(secsNow() - this.start), null); }, 250);
-      this.setTimer('0:00', null);
+      this.tick = setInterval(() => {
+        if (this.st !== 'run' && this.st !== 'wait') return;
+        const gone = secsNow() - this.start;
+        if (!this.timed) { this.setTimer(clock(gone), null); return; }
+        // tests count down; time up ends it
+        const rem = ElemQuiz.testSecs - gone;
+        if (rem <= 0) { this.finish(); return; }
+        this.setTimer(clock(Math.ceil(rem)), rem <= 5 ? 'var(--ink)' : null);
+      }, 100);
+      this.setTimer(this.timed ? clock(ElemQuiz.testSecs) : '0:00', null);
       this.ask();
     }
     askText(q) { return q.kind === 0 ? String(q.a.z) : q.kind === 1 ? q.a.sym : q.a.name; }
@@ -2804,6 +2840,7 @@
     right(q, t) { return q.kind === 0 ? Atoms.isSym(q.a, t) || Atoms.isName(q.a, t) : q.kind === 1 ? Atoms.isName(q.a, t) : Atoms.isSym(q.a, t); }
     ask() {
       const q = this.qs[this.at];
+      this.setProgress(this.at, true);
       if (this.click) this.prompt.textContent = q.a.name;
       else this.asker.ask(this.askText(q));
     }
@@ -2829,8 +2866,22 @@
     finish() {
       clearInterval(this.tick);
       const secs = Math.round((secsNow() - this.start) * 10) / 10, n = this.qs.length, perfect = this.score === n;
+      this.setProgress(n, true);
       this.only('done');
       if (this.asker) this.asker.input.blur();
+      if (this.timed) {
+        // how many right before the time ran out (or every element, if you got through them all)
+        const used = Math.min(ElemQuiz.testSecs, secs);
+        this.big.textContent = this.score;
+        this.big.style.color = 'var(--ink)';
+        this.note.textContent = '';
+        this.setTimer(time(used), null);
+        const s = { N: this.score, Secs: used, Date: stamp() };
+        const rank = this.score > 0 ? Store.add(this.scores, s) : -1;
+        Store.save();
+        this.list.show(this.scores, rank, rank < 0 ? s : null);
+        return;
+      }
       const result = this.score + ' / ' + n;
       if (this.click) { this.prompt.textContent = result; this.prompt.style.color = perfect ? OK : 'var(--ink)'; }
       else { this.big.textContent = result; this.big.style.color = perfect ? OK : 'var(--ink)'; }
@@ -2842,21 +2893,14 @@
           d.ElemUnlocked = Math.max(d.ElemUnlocked, Math.min(this.level + 1, Atoms.levelCount + 1));
           Store.save();
         }
-        return;
       }
-      this.setTimer(time(secs), perfect ? OK : null);
-      const best = d.ElemTest[this.mode];
-      const better = !best || this.score > best.N || (this.score === best.N && secs < best.Secs);
-      if (better) { d.ElemTest[this.mode] = { N: this.score, Secs: secs, Date: stamp() }; Store.save(); }
-      // the best before this run, if this one did not beat it
-      this.note.textContent = better ? '' : best.N + ' / ' + n + '   ' + time(best.Secs);
     }
     key(k) {
       if ((this.st === 'run' || this.st === 'wait') && this.asker) { this.asker.input.focus(); return false; }
       if (k !== 'Enter' && k !== ' ') return false;
       if (this.st === 'study') this.begin();
       else if (this.st === 'done') {
-        if (this.level === 0) this.begin();
+        if (this.level === 0) this.showStudy();   // back to ▶ and the top 10 (so a late Enter doesn't start the clock)
         else if (this.score === this.qs.length) Shell.backOne();   // passed: back to the level tiles
         else this.showStudy();
       } else return false;

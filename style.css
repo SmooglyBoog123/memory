@@ -326,6 +326,17 @@ svg.ptable text.m { text-anchor: middle; fill: #66787C; }
 .way.tr { right: 10px; top: calc(var(--top) + 10px); }
 .w-school .way.tl { left: 18px; top: calc(var(--top) + 18px); }
 @media (hover: hover) { .way:hover { color: var(--ink); } }
+/* periodic table tests: ▶ / the score with the top 10 beside it; the click test's table fades behind them */
+.qa.listing .ptable { opacity: .12; }
+@media (max-width: 640px) {
+  .qa.listing .play { top: 34%; }
+  .qa.listing .qbig { bottom: 50%; }
+}
+
+/* periodic table levels: a thin line along the top that fills as you answer */
+.qprogress { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--faint); pointer-events: none; z-index: 4; }
+.qprogress > div { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .22s ease-out; }
+
 /* moving between worlds: the world isn't cut off at the screen's edges, and the corner buttons fade */
 .screen.roam, .screen.roam svg.quad { overflow: visible; }
 #back, #corner-r, #timer { transition: opacity .3s ease-out, color .15s; }
