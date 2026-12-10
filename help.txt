@@ -168,7 +168,7 @@ Each person has their own list. Later each number can get a picture as well.
 
 # Settings
 The cog next to ? on the home screen opens settings.
-reset: choose π, ♠, #, 🌐, Fe, Aa or all, then tap sure? to clear your scores, best times and unlocked levels for that side. Only your own scores are reset. Your 00–99 words are never reset.
+reset: choose π, ♠, #, 🌐, Fe, Aa, the footprints (the other games), the pencil (school) or all, then tap sure? to clear your scores, best times and unlocked levels for that side. The footprints clear your maze and sliding tiles bests. The pencil puts every school subject back to grade F with an empty bar. all clears every score in the app, the major system drill bests too. Only your own scores are reset. Your 00–99 words are never reset.
 satellite: turns the faint satellite picture under the geography maps on or off (lit up when on). It needs the internet; pictures already seen keep working offline. Each person has their own setting.
 
 # People

@@ -180,7 +180,8 @@
     },
     best(d, level, secs) { const k = String(level); if (d[k] == null || secs < d[k]) d[k] = secs; },
     getBest(d, level) { const v = d[String(level)]; return v == null ? null : v; },
-    reset(pi, cards, num, geo, elem, words) {
+    // the chosen memory sides, the other games' bests (maze, sliding tiles) and school grades
+    reset(pi, cards, num, geo, elem, words, games, school) {
       try { localStorage.setItem('memory.p.' + this.current + '.bak', JSON.stringify(this.data)); } catch (e) { }
       const d = this.data;
       if (pi) { d.PiTest = []; d.PiUnlocked = 1; d.PiBest = {}; d.PiPos = 0; }
@@ -189,6 +190,8 @@
       if (geo) d.GeoBest = {};
       if (elem) { d.ElemTest = {}; d.ElemTimed = {}; d.ElemUnlocked = 1; d.ElemBest = {}; }
       if (words) { d.WordTest = {}; d.WordUnlocked = 1; d.WordBest = {}; }
+      if (games) { d.MazeBest = 0; d.TilesTime = {}; d.TilesMoves = {}; }
+      if (school) { d.MathGrade = 0; d.MathProgress = 0; d.SchoolGrade = {}; d.SchoolProgress = {}; }
       this.save();
     }
   };
@@ -925,23 +928,33 @@
         return;
       }
       if (this.stage === 3) { const w = word('done', row, null); w.style.color = OK; return; }
-      const n = SIDES.length;
-      for (let i = 0; i <= n; i++) {
+      // the memory sides' signs, then the other games, school, and everything
+      const n = SIDES.length, extra = ['games', 'school', 'all'];
+      for (let i = 0; i < n + extra.length; i++) {
         if (this.stage === 2 && i === this.armed) {
           const w = word('sure?', row, () => this.confirm());
           w.style.color = ERR;
           continue;
         }
-        const w = word(i < n ? '' : 'all', row, () => this.arm(i), i < n ? SIDES[i] : null);
+        // the other games and school show their pictures: the footprints and the pencil
+        const pic = i === n || i === n + 1;
+        const w = word(i < n || pic ? '' : extra[i - n], row, () => this.arm(i), i < n ? SIDES[i] : null);
         w.classList.add('rs');
         if (i < n) { w.appendChild(sign(i, 34)); w.style.fontWeight = 500; w.style.display = 'flex'; w.style.alignItems = 'center'; }
+        if (pic) {
+          const s = wayIcon(i === n, i === n ? 0 : -135);
+          s.setAttribute('width', 42); s.setAttribute('height', 42);
+          w.appendChild(s); w.style.display = 'flex'; w.style.alignItems = 'center';
+        }
         if (this.stage === 2) w.style.color = 'var(--faint)';
       }
     }
     confirm() {
       if (this.stage !== 2) return;
-      const a = this.armed, all = a === SIDES.length;
-      Store.reset(all || a === 0, all || a === 1, all || a === 2, all || a === 3, all || a === 4, all || a === 5);
+      const n = SIDES.length, a = this.armed, all = a === n + 2;
+      // all: every score there is, the major system drills' bests too (your 00-99 words stay)
+      if (all) Store.data.MajorBest = {};
+      Store.reset(all || a === 0, all || a === 1, all || a === 2, all || a === 3, all || a === 4, all || a === 5, all || a === n, all || a === n + 1);
       this.to(3);
       this.timerId = setTimeout(() => this.to(0), 1100);
     }
@@ -951,7 +964,7 @@
       if (k === 'Escape' && (this.stage === 1 || this.stage === 2)) { this.to(this.stage - 1); return true; }
       if (this.stage === 0 && (k === '1' || k === 'Enter' || k === ' ')) { this.to(1); return true; }
       if (this.stage === 0 && k === '2') { this.toggleSat(); return true; }
-      if ((this.stage === 1 || this.stage === 2) && k >= '1' && k <= '7') { this.arm(+k - 1); return true; }
+      if ((this.stage === 1 || this.stage === 2) && k >= '1' && k <= '9') { this.arm(+k - 1); return true; }
       if (this.stage === 2 && k === 'Enter') { this.confirm(); return true; }
       return false;
     }
