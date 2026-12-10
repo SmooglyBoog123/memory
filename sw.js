@@ -1,6 +1,6 @@
 // Keeps every file on the phone so the app works offline.
 // After changing any file, raise the version number so phones pick up the new copy.
-const VERSION = 'memory-10';
+const VERSION = 'memory-11';
 const TILES = 'memory-satellite';   // satellite tiles seen before, kept across versions
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'help.txt', 'pi.txt', 'words.txt', 'geo.bin', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 for (let i = 0; i < 52; i++) FILES.push('cards/' + String(i).padStart(2, '0') + '.png');

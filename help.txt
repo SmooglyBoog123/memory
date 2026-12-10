@@ -3,6 +3,42 @@ The home screen is a wheel with six sides: π, ♠, Fe (periodic table), 🌐 (g
 The dial in the middle picks for you: tap it and the needle spins, slows down on a side, and opens it.
 Hold the dial down for a moment to open the major system (00–99).
 Your name, the cog (settings) and ? (this help) are only on the home screen.
+The footprints in the bottom left corner walk you over to the other games (not memory); the footprints in their top right corner walk you back.
+The pencil in the bottom right corner takes you to school; the pencil in school's top left corner brings you back.
+
+# Games
+The other games have a dial of their own: tap it to spin, or tap a game: the maze (top) or sliding tiles (bottom).
+
+## Maze
+A new maze every time. You start in the open square in the middle, with ways out on every side.
+To walk, put a finger down anywhere and slide it the way you want to go; keep your finger there to keep walking, and slide another way to turn. (On a computer: arrow keys or W A S D, and the mouse wheel zooms.)
+Five stars are hidden at far dead ends. Find them all and bring them back to the middle square. The stars at the top fill in as you find them.
+The timer starts on your first step and turns green when you are home with every star. If you didn't beat your best time, your best shows at the bottom. Tap after you finish: a new maze.
+
+## Sliding tiles
+A new picture each game. Pick the board size at the bottom: 3×3, 4×4 or 5×5.
+Tap the picture to mix it up. One tile goes missing so the others can slide.
+Tap a tile in the same row or column as the gap to slide it (and any tiles between) into the gap.
+The timer starts on your first move; the number at the bottom counts your moves. When every tile is home the picture closes up and the timer turns green.
+Your best time and fewest moves are kept for each size; before you start, they show at the bottom. Tap after you finish: a new picture.
+
+# School
+A chalkboard with a dial of its own. Each class is a subject; for now there is math.
+
+## Math grades
+You start at F and climb: F, D-, D, D+, C-, C, C+, B-, B, B+, A-, A, A+, S-, S, S+. Your grade shows in yellow chalk with a bar under it.
+Each letter brings a new idea: F adding, D taking away, C times, B dividing and fractions, A algebra, S calculus. Within a letter (- then plain then +) the questions get harder, and earlier ideas come back harder too. From C up some questions are word problems.
+
+## Learn
+Starts with a worked example. Tap to show each step, then the answer.
+Then practice: one question at a time, untimed, with four answers to tap. A right answer moves on. A wrong one turns red, the right one turns green, and the steps show; tap to go on.
+The signs at the bottom are the ideas you have reached. Tap one to learn or practice it.
+
+## Test
+10 questions against the clock: 2:00 at F, longer for harder letters (up to 6:00 at S). Tap ▶ to start. The dots at the top fill green or red as you go.
+10 out of 10 moves you up a grade at once. Otherwise the bar fills: 9 adds 40%, 8 adds 30%, 7 adds 20%, 6 adds 10%, 5 adds 5%. A full bar moves you up and starts empty again. Under 5 adds nothing, and you never go down.
+At the end you see your score, your grade and bar, and each question you missed with the right answer (your pick crossed out). Tap to go back.
+Each device keeps its own grade, separate from the computer.
 
 # π
 

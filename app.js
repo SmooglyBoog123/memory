@@ -75,6 +75,10 @@
     num:   { bg: '#F1F6F2', ink: '#13201A', para: '#45554B', mute: '#7D9085', faint: '#CDDAD1', glyph: '#BFDCC9', tile: '#E2ECE5', tilehot: '#D6E3DA', accent: '#2E7D52', accenthot: '#22603E', home: '#DDEDE2' },
     geo:   { bg: '#F8F1F0', ink: '#26171A', para: '#56464A', mute: '#9A8588', faint: '#E5D3D3', glyph: '#EBC3C9', tile: '#F0E3E2', tilehot: '#E8D6D5', accent: '#A8324A', accenthot: '#8A2539', home: '#F4DEDE' },
     elem:  { bg: '#F0F6F7', ink: '#122427', para: '#42585C', mute: '#7A9498', faint: '#CCDEE1', glyph: '#B5DCE2', tile: '#E0EDEF', tilehot: '#D3E5E8', accent: '#16808F', accenthot: '#106571', home: '#D6ECEF' },
+    // the other games: dark; school: a chalkboard with chalk-white writing and yellow chalk for what's lit up
+    maze:  { bg: '#161A20', ink: '#E7EAEE', para: '#B4BAC4', mute: '#7D8592', faint: '#363C46', glyph: '#3F4652', tile: '#232830', tilehot: '#2C323B', accent: '#5CCFA6', accenthot: '#7FE3BF', home: '#1D2530' },
+    tiles: { bg: '#1A1820', ink: '#ECE8F0', para: '#BDB6C6', mute: '#857D90', faint: '#3A3542', glyph: '#463F50', tile: '#26232D', tilehot: '#302C38', accent: '#F2A65A', accenthot: '#F6BE80', home: '#272231' },
+    school: { bg: '#1F2725', ink: '#ECE9E0', para: '#C9C6BC', mute: '#8F9690', faint: '#3E4744', glyph: '#5A635F', tile: '#2A3330', tilehot: '#33403C', accent: '#F1D27A', accenthot: '#F7E2A0', home: '#1F2725' },
     words: { bg: '#F5F2F9', ink: '#1E1828', para: '#4F475E', mute: '#8C849B', faint: '#DAD3E5', glyph: '#D3C6E8', tile: '#EAE5F2', tilehot: '#DFD8EB', accent: '#6A44B0', accenthot: '#55348F', home: '#E7DEF3' },
     plain: { bg: '#F4F4F3', ink: '#17181B', para: '#4A4B50', mute: '#8C8D92', faint: '#D7D8DA', glyph: '#D5D6DA', tile: '#E9EAEB', tilehot: '#DFE0E3', accent: '#5A5F6E', accenthot: '#3C404C', home: '#F4F4F3' }
   };
@@ -160,7 +164,8 @@
     fix(d) {
       const def = { PiTest: [], PiUnlocked: 1, PiBest: {}, CardTest: {}, CardUnlocked: 1, CardBest: {}, PiPos: 0, PiStep: 1, CardSecs: 60,
         NumTest: {}, NumUnlocked: 1, NumBest: {}, NumSecs: 60, NumStep: 1, GeoBest: {}, Satellite: false,
-        ElemTest: {}, ElemUnlocked: 1, ElemBest: {}, WordTest: {}, WordUnlocked: 1, WordBest: {}, WordSecs: 120, MajorBest: {} };
+        ElemTest: {}, ElemUnlocked: 1, ElemBest: {}, WordTest: {}, WordUnlocked: 1, WordBest: {}, WordSecs: 120, MajorBest: {},
+        MazeBest: 0, TilesTime: {}, TilesMoves: {}, MathGrade: 0, MathProgress: 0 };
       for (const k in def) if (d[k] == null) d[k] = def[k];
       if ([1, 5, 10, 100].indexOf(d.PiStep) < 0) d.PiStep = 1;
       if ([1, 5, 10, 100].indexOf(d.NumStep) < 0) d.NumStep = 1;
@@ -210,7 +215,7 @@
       if (!(s instanceof GeoScreen)) document.body.classList.remove('satmap');
       // the name, settings and help: only on the home screen, so they never crowd the other screens
       this.who.textContent = Store.current;
-      for (const b of [this.who, this.cog, this.help]) b.style.display = s instanceof Home ? '' : 'none';
+      for (const b of [this.who, this.cog, this.help]) b.style.display = s instanceof Home && s.world.name === 'memory' ? '' : 'none';
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       s.enter(first);
       this.applyTimer(s);
@@ -240,6 +245,31 @@
     },
     // clears every open screen and starts again from s (after logging in or out)
     restart(s) { while (this.stack.length) this.stack.pop().closed(); this.go(s); },
+    // to another world: the view pans in direction dir (as if walking that way) and fades to dark,
+    // then the new screen arrives from the same direction out of the dark
+    travel(to, dir) {
+      const from = this.current;
+      if (!from) { this.restart(to); return; }
+      const dark = el('div', 'darkfade', $('#app'));
+      const dx = innerWidth * 0.4, dy = innerHeight * 0.4;
+      from.root.style.transition = 'transform .52s ease-in';
+      void dark.offsetWidth;
+      from.root.style.transform = 'translate(' + (-dir[0] * dx) + 'px,' + (-dir[1] * dy) + 'px)';
+      dark.style.opacity = 1;
+      setTimeout(() => {
+        this.restart(to);
+        setPage(THEMES[to.theme].home, true);
+        const r = to.root;
+        r.style.transition = 'none';
+        r.style.transform = 'translate(' + (dir[0] * dx) + 'px,' + (dir[1] * dy) + 'px)';
+        void r.offsetWidth;
+        r.style.transition = 'transform .6s ease-out';
+        r.style.transform = '';
+        dark.style.transition = 'opacity .6s ease-out';
+        dark.style.opacity = 0;
+        setTimeout(() => dark.remove(), 650);
+      }, 530);
+    },
     switchProfile() { Store.save(); this.restart(new Profiles()); },
     toggleHelp() {
       const c = this.current;
@@ -376,52 +406,121 @@
     set visible(v) { this.el.style.display = v ? '' : 'none'; }
   }
 
-  // ================================================================ home: six slices around a dial
-  // Slot k runs from wedge(k) to wedge(k + 1), clockwise from the top left. Angles are measured in a square
-  // stretched over the screen, so every slice gets a fair share of a wide (or tall) screen.
-  const WN = 6, TILT = -12 * Math.PI / 180, WSTEP = 2 * Math.PI / WN;
-  const SLOT_SIDE = [0, 1, 4, 3, 2, 5];   // π, ♠, Fe, 🌐, #, Aa
-  const wedge = k => TILT - 5 * Math.PI / 6 + WSTEP * k, wmid = k => wedge(k) + WSTEP / 2;
-  function slotOfAngle(a) {
-    let t = (a - wedge(0)) % (2 * Math.PI);
-    if (t < 0) t += 2 * Math.PI;
-    return Math.min(WN - 1, Math.floor(t / WSTEP));
-  }
-  // where the middle must go for slot q to fill the screen, as [cx, cy]
-  function fullWheel(q) {
-    const mx = Math.cos(wmid(q)), my = Math.sin(wmid(q));
-    for (let m = 0; m < 60; m += 0.02) {
-      const cx = 0.5 - mx * m, cy = 0.5 - my * m;
-      let all = true;
-      for (const [px, py] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const a = Math.atan2(py - cy, px - cx);
-        let t = (a - wedge(q)) % (2 * Math.PI);
-        if (t < 0) t += 2 * Math.PI;
-        if (slotOfAngle(a) !== q || Math.min(t, WSTEP - t) < 0.03) { all = false; break; }
-      }
-      if (all) return [cx, cy];
+  // ================================================================ home: slices around a dial, in three worlds
+  // Slot k runs from edge(k) to edge(k + 1), clockwise. Angles are measured in a square stretched over the screen,
+  // so every slice gets a fair share of a wide (or tall) screen. With one slice it simply fills the screen.
+  const TILT = -12 * Math.PI / 180;
+  class Wheel {
+    constructor(n) {
+      this.n = Math.max(1, n); this.step = 2 * Math.PI / this.n;
+      // six slices: the first sits at the top left; otherwise the first is centered at the top
+      this.start = this.n === 6 ? TILT - 5 * Math.PI / 6 : TILT - Math.PI / 2 - this.step / 2;
     }
-    return [0.5, 0.5];
+    edge(k) { return this.start + this.step * k; }
+    mid(k) { return this.edge(k) + this.step / 2; }
+    slotOf(a) {
+      let t = (a - this.edge(0)) % (2 * Math.PI);
+      if (t < 0) t += 2 * Math.PI;
+      return Math.min(this.n - 1, Math.floor(t / this.step));
+    }
+    // where the middle must go for slot q to fill the screen, as [cx, cy]
+    full(q) {
+      if (this.n === 1) return [0.5, 0.5];
+      const mx = Math.cos(this.mid(q)), my = Math.sin(this.mid(q));
+      for (let m = 0; m < 60; m += 0.02) {
+        const cx = 0.5 - mx * m, cy = 0.5 - my * m;
+        let all = true;
+        for (const [px, py] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          const a = Math.atan2(py - cy, px - cx);
+          let t = (a - this.edge(q)) % (2 * Math.PI);
+          if (t < 0) t += 2 * Math.PI;
+          if (this.slotOf(a) !== q || Math.min(t, this.step - t) < 0.03) { all = false; break; }
+        }
+        if (all) return [cx, cy];
+      }
+      return [0.5, 0.5];
+    }
+  }
+
+  const SLOT_SIDE = [0, 1, 4, 3, 2, 5];   // the memory wheel: π, ♠, Fe, 🌐, #, Aa
+  // each world: its slices, their signs, what each opens, and the ways to the other worlds
+  const WORLDS = {
+    memory: () => ({
+      name: 'memory', theme: 'plain', slots: SLOT_SIDE.map(s => SIDES[s]),
+      sign: (q, size) => sign(SLOT_SIDE[q], size), open: q => Menus.forSide(SLOT_SIDE[q]),
+      keys: [0, 1, 2, 3, 4, 5].map(k => SLOT_SIDE.indexOf(k)),
+      ways: [{ feet: true, corner: 'bl', to: 'games', dir: [-1, 1], key: 'g' }, { feet: false, corner: 'br', to: 'school', dir: [1, 1], key: 's' }]
+    }),
+    games: () => ({
+      name: 'games', theme: 'maze', slots: ['maze', 'tiles'],
+      sign: (q, size) => q === 0 ? mazeIcon(size) : tilesIcon(size), open: q => q === 0 ? new MazeScreen() : new TilesScreen(),
+      keys: [0, 1], ways: [{ feet: true, corner: 'tr', to: 'memory', dir: [1, -1], key: 'g' }]
+    }),
+    school: () => ({
+      name: 'school', theme: 'school', chalk: true, slots: ['school'],
+      sign: (q, size) => { const c = el('div', 'chalk csign', null, '+ −\n× ÷'); c.style.fontSize = size * 0.8 + 'px'; return c; },
+      open: () => new MathMenu(), keys: [0], ways: [{ feet: false, corner: 'tl', to: 'memory', dir: [-1, -1], key: 's' }]
+    })
+  };
+
+  function mazeIcon(size) {
+    const s = sv('svg', { viewBox: '0 0 100 100', width: size * 0.9, height: size * 0.9, fill: 'none', stroke: 'currentColor', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    sv('path', { d: 'M8 8H92V92H24V24H76V76H40V40H58V58' }, s);
+    return s;
+  }
+  function tilesIcon(size) {
+    const s = sv('svg', { viewBox: '0 0 92 92', width: size * 0.86, height: size * 0.86, fill: 'currentColor' });
+    for (let i = 0; i < 8; i++) sv('rect', { x: (i % 3) * 32, y: Math.floor(i / 3) * 32, width: 27, height: 27, rx: 5 }, s);
+    return s;
+  }
+  // two small footprints, or a pencil: drawn pointing up, then turned toward their corner
+  function wayIcon(feet, angle) {
+    const s = sv('svg', { viewBox: '0 0 60 60', width: 54, height: 54, fill: 'currentColor' });
+    // (the pencil is drawn lead-down, so it turns the other way round: the lead points where you go)
+    const g = sv('g', { transform: 'rotate(' + (feet ? angle : angle + 180) + ' 30 ' + (feet ? 30 : 35) + ')' }, s);
+    if (feet) {
+      for (const [fx, fy] of [[22, 36], [38, 22]]) {
+        const left = fx < 30;
+        sv('ellipse', { cx: fx, cy: fy + 2, rx: 4.9, ry: 6.6 }, g);
+        sv('ellipse', { cx: fx + (left ? 0.7 : -0.7), cy: fy + 10.5, rx: 3.7, ry: 4.6 }, g);
+        const rad = [2.3, 1.7, 1.5, 1.35, 1.2];
+        for (let k = 0; k < 5; k++) sv('ellipse', { cx: fx + (left ? 1 : -1) * (4.2 - k * 2.55), cy: fy - 6.7 + k * k * 0.32, rx: rad[k], ry: rad[k] * 1.12 }, g);
+      }
+    } else {
+      sv('rect', { x: 25, y: 15, width: 10, height: 5, rx: 2 }, g);
+      sv('rect', { x: 25, y: 21.5, width: 10, height: 2.2 }, g);
+      sv('rect', { x: 25, y: 25.2, width: 10, height: 16 }, g);
+      sv('path', { d: 'M25 42.6H35L31.6 50.5H28.4Z' }, g);
+      sv('path', { d: 'M28.4 51.6H31.6L30 55Z' }, g);
+    }
+    return s;
   }
 
   class Home extends Screen {
-    constructor() {
-      super('plain');
-      this.root.classList.add('home');
-      this.svg = sv('svg', { class: 'quad' }, this.root);
-      this.polys = SLOT_SIDE.map(() => sv('polygon', {}, this.svg));
+    constructor(worldName) {
+      const world = WORLDS[worldName || 'memory']();
+      super(world.theme);
+      this.world = world;
+      this.n = world.slots.length;
+      this.wheel = new Wheel(this.n);
+      this.root.classList.add('home', 'w-' + world.name);
+      if (world.chalk) chalkBoard(this.root);
+      else {
+        this.svg = sv('svg', { class: 'quad' }, this.root);
+        this.polys = world.slots.map(() => sv('polygon', {}, this.svg));
+      }
       this.cx = 0.5; this.cy = 0.5; this.lit = -1; this.lift = 0; this.open = -1; this.busy = false; this.hot = -1;
       const big = innerWidth > 640 ? 100 : 62;
-      this.glyphs = SLOT_SIDE.map(side => {
+      this.glyphs = world.slots.map((th, q) => {
         const g = el('div', 'hglyph', this.root);
-        themeVars(g, SIDES[side]);
+        themeVars(g, th);
         g.style.color = 'var(--ink)';
         g.style.fontSize = big + 'px';
-        g.appendChild(sign(side, big));
+        g.appendChild(world.sign(q, big));
         return g;
       });
-      // the dial: a tap spins it; holding it down (or a right-click) opens the major system
-      this.dial = el('div', 'dial', this.root);
+      // the dial: a tap spins it; holding it down (or a right-click) opens the major system (memory world)
+      this.dial = el('div', 'dial' + (world.name === 'memory' ? '' : ' dark'), this.root);
       this.needle = el('div', 'needle', this.dial);
       el('div', 'hub', this.dial);
       this.angle = -90; this.paintNeedle();
@@ -433,30 +532,48 @@
       this.dial.addEventListener('pointercancel', cancel);
       this.dial.addEventListener('click', e => e.stopPropagation());
       this.dial.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); cancel(); this.openMajor(); });
+      // the ways to the other worlds, each in its corner, pointing that way
+      this.ways = world.ways.map(w => {
+        const b = el('div', 'way ' + w.corner, this.root);
+        b.appendChild(wayIcon(w.feet, Math.atan2(w.dir[1], w.dir[0]) * 180 / Math.PI + 90));
+        b.addEventListener('click', e => { e.stopPropagation(); this.walk(w); });
+        return b;
+      });
       new ResizeObserver(() => { this.draw(); this.placeGlyphs(); }).observe(this.root);
-      this.root.addEventListener('pointermove', e => { if (canHover && !this.busy) this.setHot(this.dial.contains(e.target) ? -1 : this.slotAt(e)); });
+      this.root.addEventListener('pointermove', e => {
+        if (!canHover || this.busy) return;
+        this.setHot(this.dial.contains(e.target) || this.ways.some(w => w.contains(e.target)) ? -1 : this.slotAt(e));
+      });
       this.root.addEventListener('pointerleave', () => { if (!this.busy) this.setHot(-1); });
       this.root.addEventListener('click', e => this.openSlot(this.slotAt(e)));
     }
     size() { return [this.root.clientWidth || 1, this.root.clientHeight || 1]; }
     slotAt(e) {
       const r = this.root.getBoundingClientRect(), [w, h] = this.size();
-      return slotOfAngle(Math.atan2((e.clientY - r.top) / h - this.cy, (e.clientX - r.left) / w - this.cx));
+      return this.wheel.slotOf(Math.atan2((e.clientY - r.top) / h - this.cy, (e.clientX - r.left) / w - this.cx));
     }
     draw() {
+      if (!this.svg) return;
       const [w, h] = this.size(), c = [this.cx * w, this.cy * h], L = 200;
       this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-      for (let q = 0; q < WN; q++) {
+      for (let q = 0; q < this.n; q++) {
+        const th = THEMES[this.world.slots[q]];
+        const fill = q === this.lit && this.lift > 0 ? mix(th.home, th.bg, this.lift) : th.home;
+        this.polys[q].setAttribute('fill', fill);
+        if (this.n === 1) { this.polys[q].setAttribute('points', '0,0 ' + w + ',0 ' + w + ',' + h + ' 0,' + h); continue; }
         const pts = [c];
-        for (let s = 0; s <= 2; s++) { const a = wedge(q) + WSTEP * s / 2; pts.push([c[0] + Math.cos(a) * w * L, c[1] + Math.sin(a) * h * L]); }
+        for (let s = 0; s <= 2; s++) { const a = this.wheel.edge(q) + this.wheel.step * s / 2; pts.push([c[0] + Math.cos(a) * w * L, c[1] + Math.sin(a) * h * L]); }
         this.polys[q].setAttribute('points', pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
-        const th = THEMES[SIDES[SLOT_SIDE[q]]];
-        this.polys[q].setAttribute('fill', q === this.lit && this.lift > 0 ? mix(th.home, th.bg, this.lift) : th.home);
       }
     }
-    signAt(q) { const [w, h] = this.size(), a = wmid(q); return [w / 2 + Math.cos(a) * w * 0.31, h / 2 + Math.sin(a) * h * 0.33]; }
+    signAt(q) {
+      const [w, h] = this.size();
+      if (this.n === 1) return [w / 2, h / 2 - Math.min(170, h * 0.22)];
+      const a = this.wheel.mid(q);
+      return [w / 2 + Math.cos(a) * w * 0.31, h / 2 + Math.sin(a) * h * 0.33];
+    }
     placeGlyphs() {
-      for (let q = 0; q < WN; q++) {
+      for (let q = 0; q < this.n; q++) {
         const g = this.glyphs[q], [x, y] = this.signAt(q);
         g.style.left = (x - g.offsetWidth / 2) + 'px';
         g.style.top = (y - g.offsetHeight / 2 - 8) + 'px';
@@ -469,11 +586,13 @@
       this.hot = q;
       if (q >= 0) this.glyphs[q].style.color = 'var(--accent)';
     }
+    // over to another world: the view walks off toward the corner, fades to dark, and the other home arrives
+    walk(w) { if (!this.busy) Shell.travel(new Home(w.to), w.dir); }
     // the needle spins and slows down on a random side, which then opens
     spin() {
       if (this.busy) return;
       this.busy = true;
-      const q = Math.floor(Math.random() * WN), [w, h] = this.size(), [x, y] = this.signAt(q);
+      const q = Math.floor(Math.random() * this.n), [w, h] = this.size(), [x, y] = this.signAt(q);
       const target = Math.atan2(y - h / 2, x - w / 2) * 180 / Math.PI;
       const from = this.angle % 360, to = from + 360 * 3 + (((target - from) % 360) + 360) % 360;
       const t0 = performance.now(), ms = 1700;
@@ -483,7 +602,7 @@
         this.paintNeedle();
         // light up each side as the needle passes it
         const r = this.angle * Math.PI / 180;
-        this.setHot(slotOfAngle(Math.atan2(Math.sin(r) * 200 / h, Math.cos(r) * 200 / w)));
+        this.setHot(this.wheel.slotOf(Math.atan2(Math.sin(r) * 200 / h, Math.cos(r) * 200 / w)));
         if (p < 1) { requestAnimationFrame(step); return; }
         this.angle = to % 360;
         this.setHot(q);
@@ -491,21 +610,21 @@
       };
       requestAnimationFrame(step);
     }
-    openMajor() { if (!this.busy) Shell.go(new MajorScreen()); }
+    openMajor() { if (!this.busy && this.world.name === 'memory') Shell.go(new MajorScreen()); }
     // the chosen slice grows across the screen, then its menu drifts in from that side
     openSlot(q) {
       if (this.busy || q < 0) return;
       this.open = q; this.busy = true;
       this.setHot(-1);
-      const to = fullWheel(q), from = [this.cx, this.cy];
+      const to = this.wheel.full(q), from = [this.cx, this.cy];
       this.glyphs.forEach((g, i) => { g.style.transition = 'color .15s, opacity ' + (i === q ? '.32s' : '.16s'); g.style.opacity = 0; });
-      this.dial.style.opacity = 0;
+      for (const x of [this.dial, ...this.ways]) x.style.opacity = 0;
       tween(420, p => { this.cx = from[0] + (to[0] - from[0]) * p; this.cy = from[1] + (to[1] - from[1]) * p; this.draw(); }, () => {
         this.busy = false;
         if (Shell.current !== this) return;
-        setPage(THEMES[SIDES[SLOT_SIDE[q]]].home, true);
-        const m = Menus.forSide(SLOT_SIDE[q]);
-        m.slide = [Math.cos(wmid(q)), Math.sin(wmid(q))];
+        setPage(THEMES[this.world.slots[q]].home, true);
+        const m = this.world.open(q);
+        if (this.n > 1) m.slide = [Math.cos(this.wheel.mid(q)), Math.sin(this.wheel.mid(q))];
         Shell.go(m);
       });
     }
@@ -514,15 +633,18 @@
       this.lit = this.open; this.open = -1;
       const from = [this.cx, this.cy];
       this.glyphs.forEach(g => { g.style.transition = 'color .15s, opacity .42s'; g.style.opacity = 1; });
-      this.dial.style.opacity = 1;
+      for (const x of [this.dial, ...this.ways]) x.style.opacity = 1;
       tween(420, p => { this.cx = from[0] + (0.5 - from[0]) * p; this.cy = from[1] + (0.5 - from[1]) * p; this.lift = 1 - p; this.draw(); });
     }
-    // 1-6 open the sides in SIDES order; Space or Enter spins; M opens the major system
+    // 1, 2, 3... open the sides; Space or Enter spins; M opens the major system; G / S walk to games / school
     key(k) {
       if (this.busy) return true;
-      if (k >= '1' && k <= '6') { this.openSlot(SLOT_SIDE.indexOf(+k - 1)); return true; }
+      const i = +k - 1;
+      if (k >= '1' && k <= '9' && i < this.world.keys.length) { this.openSlot(this.world.keys[i]); return true; }
       if (k === 'Enter' || k === ' ') { this.spin(); return true; }
-      if (k === 'm' || k === 'M') { this.openMajor(); return true; }
+      if ((k === 'm' || k === 'M') && this.world.name === 'memory') { this.openMajor(); return true; }
+      const w = this.world.ways.find(x => x.key === k.toLowerCase());
+      if (w) { this.walk(w); return true; }
       return false;
     }
   }
@@ -2995,6 +3117,935 @@
     }
   }
 
+  // ================================================================ the other games: maze
+  // a random number maker that can be started from a seed
+  function seeded(seed) {
+    return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  // A new maze every time: a perfect maze with a few extra gaps so some paths loop, around an open square
+  // "home" in the middle with doorways on every side. Stars sit at far, spread-out dead ends.
+  class Maze {
+    constructor(w, h, hs, stars, seed) {
+      Object.assign(this, { W: w, H: h, HS: hs, HX: Math.floor((w - hs) / 2), HY: Math.floor((h - hs) / 2) });
+      this.east = new Uint8Array(w * h); this.south = new Uint8Array(w * h);
+      const rnd = seeded(seed), ri = n => Math.floor(rnd() * n);
+      const seen = new Uint8Array(w * h);
+      for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (this.inHome(x, y)) seen[y * w + x] = 1;
+      // 1. carve a perfect maze around the home square
+      const stack = [[0, 0]];
+      seen[0] = 1;
+      while (stack.length) {
+        const [cx, cy] = stack[stack.length - 1];
+        const next = [];
+        for (let d = 0; d < 4; d++) { const nx = cx + DIRS[d][0], ny = cy + DIRS[d][1]; if (nx >= 0 && ny >= 0 && nx < w && ny < h && !seen[ny * w + nx]) next.push(d); }
+        if (!next.length) { stack.pop(); continue; }
+        const d = next[ri(next.length)], ax = cx + DIRS[d][0], ay = cy + DIRS[d][1];
+        this.open(cx, cy, ax, ay);
+        seen[ay * w + ax] = 1;
+        stack.push([ax, ay]);
+      }
+      // 2. the home square: all open inside, doorways near both ends and in the middle of each side
+      const { HX, HY } = this;
+      for (let x = HX; x < HX + hs; x++) for (let y = HY; y < HY + hs; y++) {
+        if (x < HX + hs - 1) this.east[y * w + x] = 1;
+        if (y < HY + hs - 1) this.south[y * w + x] = 1;
+      }
+      for (const i of [0, Math.floor(hs / 2), hs - 1]) {
+        this.south[(HY - 1) * w + HX + i] = 1; this.south[(HY + hs - 1) * w + HX + i] = 1;
+        this.east[(HY + i) * w + HX - 1] = 1; this.east[(HY + i) * w + HX + hs - 1] = 1;
+      }
+      // 3. a few extra gaps
+      for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
+        if (this.inHome(x, y) || rnd() > 0.06) continue;
+        if (ri(2) === 0 && x < w - 1 && !this.inHome(x + 1, y)) this.east[y * w + x] = 1;
+        else if (y < h - 1 && !this.inHome(x, y + 1)) this.south[y * w + x] = 1;
+      }
+      this.stars = [];
+      this.placeStars(stars, rnd);
+    }
+    inHome(x, y) { return x >= this.HX && x < this.HX + this.HS && y >= this.HY && y < this.HY + this.HS; }
+    get homeX() { return this.HX + Math.floor(this.HS / 2); }
+    get homeY() { return this.HY + Math.floor(this.HS / 2); }
+    open(x0, y0, x1, y1) {
+      const w = this.W;
+      if (x1 === x0 + 1) this.east[y0 * w + x0] = 1; else if (x1 === x0 - 1) this.east[y1 * w + x1] = 1;
+      else if (y1 === y0 + 1) this.south[y0 * w + x0] = 1; else this.south[y1 * w + x1] = 1;
+    }
+    can(x, y, dx, dy) {
+      const w = this.W;
+      if (dx === 1) return x < w - 1 && !!this.east[y * w + x];
+      if (dx === -1) return x > 0 && !!this.east[y * w + x - 1];
+      if (dy === 1) return y < this.H - 1 && !!this.south[y * w + x];
+      if (dy === -1) return y > 0 && !!this.south[(y - 1) * w + x];
+      return false;
+    }
+    distances(x0, y0) {
+      const w = this.W, dist = new Int32Array(w * this.H).fill(-1), q = [[x0, y0]];
+      dist[y0 * w + x0] = 0;
+      for (let i = 0; i < q.length; i++) {
+        const [x, y] = q[i];
+        for (const [dx, dy] of DIRS) if (this.can(x, y, dx, dy) && dist[(y + dy) * w + x + dx] < 0) { dist[(y + dy) * w + x + dx] = dist[y * w + x] + 1; q.push([x + dx, y + dy]); }
+      }
+      return dist;
+    }
+    placeStars(n, rnd) {
+      const w = this.W, dist = this.distances(this.homeX, this.homeY), ends = [];
+      for (let x = 0; x < w; x++) for (let y = 0; y < this.H; y++) {
+        if (this.inHome(x, y)) continue;
+        if (DIRS.filter(([dx, dy]) => this.can(x, y, dx, dy)).length === 1) ends.push([x, y]);
+      }
+      if (!ends.length) return;
+      const far = Math.max(...ends.map(e => dist[e[1] * w + e[0]]));
+      let pool = ends.filter(e => dist[e[1] * w + e[0]] >= far * 0.45);
+      if (pool.length < n) pool = ends;
+      while (this.stars.length < n && pool.length) {
+        let best = null, bestScore = -1;
+        for (const e of pool) {
+          const near = this.stars.length ? Math.min(...this.stars.map(s => Math.abs(s[0] - e[0]) + Math.abs(s[1] - e[1]))) : 1e9;
+          const score = Math.min(near, w) * 3 + dist[e[1] * w + e[0]] * 0.2 + rnd() * 4;
+          if (score > bestScore) { bestScore = score; best = e; }
+        }
+        this.stars.push(best);
+        pool = pool.filter(e => e !== best);
+      }
+    }
+  }
+
+  function starPath(ctx, cx, cy, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r;
+      if (i) ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  }
+  function starIcon(size, filled) {
+    const s = sv('svg', { viewBox: '0 0 20 20', width: size, height: size });
+    let d = '';
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 4.2 : 9.5; d += (i ? 'L' : 'M') + (10 + Math.cos(a) * rr).toFixed(2) + ' ' + (10 + Math.sin(a) * rr).toFixed(2); }
+    sv('path', { d: d + 'Z', fill: filled ? '#F2C14E' : 'none', stroke: filled ? '#F2C14E' : 'var(--faint)', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, s);
+    return s;
+  }
+
+  // Top-down maze: start in the open home square, find the stars hidden at far dead ends, bring them all home.
+  // Keys: arrows or WASD (hold to keep going). Touch: put a finger down and slide it the way you want to go;
+  // keep it there to keep walking.
+  class MazeScreen extends Screen {
+    constructor() {
+      super('maze');
+      this.root.classList.add('mazeview');
+      this.cv = el('canvas', 'mazecv', this.root);
+      this.ctx = this.cv.getContext('2d');
+      this.dots = el('div', 'mdots', this.root);
+      this.note = el('div', 'qnote', this.root);
+      this.cell = 46; this.zoom = coarse ? Math.min(1, innerWidth / (8.5 * 46)) : 1;
+      this.held = []; this.touch = null; this.touchDir = null; this.frame = 0;
+      this.cv.addEventListener('pointerdown', e => { this.touch = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; try { this.cv.setPointerCapture(e.pointerId); } catch (err) { } });
+      this.cv.addEventListener('pointermove', e => {
+        const t = this.touch;
+        if (!t || t.id !== e.pointerId) return;
+        const dx = e.clientX - t.x, dy = e.clientY - t.y;
+        if (Math.hypot(dx, dy) < 16) return;
+        t.moved = true;
+        this.touchDir = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+        // turning: measure the next slide from here
+        if (Math.hypot(dx, dy) > 70) { t.x = e.clientX - dx * 0.5; t.y = e.clientY - dy * 0.5; }
+      });
+      const up = e => {
+        const t = this.touch;
+        if (!t || t.id !== e.pointerId) return;
+        if (!t.moved && this.done) this.newMaze();
+        // a quick swipe still takes one step
+        else if (t.moved && !t.stepped && this.touchDir) this.queued = this.touchDir;
+        this.touch = null; this.touchDir = null;
+      };
+      this.cv.addEventListener('pointerup', up);
+      this.cv.addEventListener('pointercancel', up);
+      this.cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(0.35, Math.min(1.6, this.zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
+      this.newMaze();
+    }
+    newMaze() {
+      this.maze = new Maze(35, 35, 5, 5, (Math.random() * 2147483647) | 0);
+      const m = this.maze;
+      this.visited = new Uint8Array(m.W * m.H);
+      this.px = m.homeX; this.py = m.homeY; this.fx = this.px; this.fy = this.py;
+      this.moving = false; this.started = false; this.done = false; this.carried = 0; this.startAt = 0; this.shown = -1;
+      this.left = m.stars.map(s => s.slice());
+      this.visit(this.px, this.py);
+      this.held = [];
+      this.note.textContent = '';
+      this.paintDots();
+      this.setTimer('0:00', null);
+      this.camX = null;
+    }
+    paintDots() {
+      this.dots.innerHTML = '';
+      for (let i = 0; i < this.maze.stars.length; i++) this.dots.appendChild(starIcon(16, i < this.carried));
+    }
+    visit(x, y) { this.visited[y * this.maze.W + x] = 1; }
+    enter() {
+      if (this.frame) return;
+      let last = performance.now();
+      const loop = t => {
+        this.frame = requestAnimationFrame(loop);
+        const dt = Math.min(0.05, (t - last) / 1000);
+        last = t;
+        this.update(dt, t);
+        this.draw(t);
+      };
+      this.frame = requestAnimationFrame(loop);
+    }
+    closed() { cancelAnimationFrame(this.frame); this.frame = 0; }
+    update(dt) {
+      if (this.moving) {
+        this.prog += dt / 0.085;
+        if (this.prog >= 1) this.arrive();
+        else { this.fx = this.px + this.mdx * this.prog; this.fy = this.py + this.mdy * this.prog; }
+      }
+      if (!this.moving && !this.done) {
+        const d = this.touchDir || this.queued || (this.held.length ? this.held[this.held.length - 1] : null);
+        this.queued = null;
+        if (d && this.step(d[0], d[1]) && this.touch && this.touchDir) this.touch.stepped = true;
+      }
+      if (this.started && !this.done) {
+        const s = Math.floor(secsNow() - this.startAt);
+        if (s !== this.shown) { this.shown = s; this.setTimer(clock(s), null); }
+      }
+    }
+    step(dx, dy) {
+      if (this.moving || this.done || !this.maze.can(this.px, this.py, dx, dy)) return false;
+      if (!this.started) { this.started = true; this.startAt = secsNow(); }
+      this.mdx = dx; this.mdy = dy; this.prog = 0; this.moving = true;
+      return true;
+    }
+    arrive() {
+      this.px += this.mdx; this.py += this.mdy; this.fx = this.px; this.fy = this.py; this.moving = false;
+      this.visit(this.px, this.py);
+      const i = this.left.findIndex(s => s[0] === this.px && s[1] === this.py);
+      if (i >= 0) { this.left.splice(i, 1); this.carried++; this.paintDots(); }
+      if (this.carried === this.maze.stars.length && this.maze.inHome(this.px, this.py)) this.finish();
+    }
+    finish() {
+      this.done = true;
+      const secs = Math.round((secsNow() - this.startAt) * 10) / 10;
+      this.setTimer(time(secs), OK);
+      const best = Store.data.MazeBest || 0, better = best <= 0 || secs < best;
+      if (better) { Store.data.MazeBest = secs; Store.save(); }
+      // the best before this run, if this one did not beat it
+      this.note.textContent = better ? '' : time(best);
+      this.held = [];
+    }
+    draw(t) {
+      const cv = this.cv, dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const ctx = this.ctx, m = this.maze, C = this.cell, z = this.zoom;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = THEMES.maze.bg; ctx.fillRect(0, 0, w, h);
+      // the view follows you, a little behind
+      const wantX = w / 2 - (this.fx + 0.5) * C * z, wantY = h / 2 - (this.fy + 0.5) * C * z;
+      if (this.camX == null) { this.camX = wantX; this.camY = wantY; }
+      this.camX += (wantX - this.camX) * 0.18; this.camY += (wantY - this.camY) * 0.18;
+      ctx.save();
+      ctx.translate(this.camX, this.camY); ctx.scale(z, z);
+      const x0 = Math.max(0, Math.floor(-this.camX / (C * z)) - 1), y0 = Math.max(0, Math.floor(-this.camY / (C * z)) - 1);
+      const x1 = Math.min(m.W - 1, Math.ceil((w - this.camX) / (C * z)) + 1), y1 = Math.min(m.H - 1, Math.ceil((h - this.camY) / (C * z)) + 1);
+      // home floor, then the places you've been
+      ctx.fillStyle = 'rgba(92,207,166,.13)';
+      roundRect(ctx, m.HX * C + 4, m.HY * C + 4, m.HS * C - 8, m.HS * C - 8, 14); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.07)';
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++)
+        if (this.visited[y * m.W + x] && !m.inHome(x, y)) { roundRect(ctx, x * C + 3, y * C + 3, C - 6, C - 6, 8); ctx.fill(); }
+      // walls
+      ctx.strokeStyle = 'rgba(196,205,214,.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (y0 === 0) { ctx.moveTo(x0 * C, 0); ctx.lineTo((x1 + 1) * C, 0); }
+      if (x0 === 0) { ctx.moveTo(0, y0 * C); ctx.lineTo(0, (y1 + 1) * C); }
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        if (!m.east[y * m.W + x]) { ctx.moveTo((x + 1) * C, y * C); ctx.lineTo((x + 1) * C, (y + 1) * C); }
+        if (!m.south[y * m.W + x]) { ctx.moveTo(x * C, (y + 1) * C); ctx.lineTo((x + 1) * C, (y + 1) * C); }
+      }
+      ctx.stroke();
+      // stars, gently pulsing
+      for (let i = 0; i < this.left.length; i++) {
+        const [sx, sy] = this.left[i], cx = (sx + 0.5) * C, cy = (sy + 0.5) * C;
+        const a = 0.65 + 0.35 * Math.sin(t / 290 + i);
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, C * 0.55);
+        g.addColorStop(0, 'rgba(242,193,78,' + 0.45 * a + ')'); g.addColorStop(1, 'rgba(242,193,78,0)');
+        ctx.fillStyle = g; ctx.fillRect(cx - C, cy - C, 2 * C, 2 * C);
+        ctx.globalAlpha = a; ctx.fillStyle = '#F2C14E'; starPath(ctx, cx, cy, C * 0.25); ctx.fill(); ctx.globalAlpha = 1;
+      }
+      // you: a glowing mint dot
+      const px = (this.fx + 0.5) * C, py = (this.fy + 0.5) * C;
+      const pg = ctx.createRadialGradient(px, py, 0, px, py, C * 0.6);
+      pg.addColorStop(0, 'rgba(92,207,166,.55)'); pg.addColorStop(1, 'rgba(92,207,166,0)');
+      ctx.fillStyle = pg; ctx.fillRect(px - C, py - C, 2 * C, 2 * C);
+      ctx.fillStyle = THEMES.maze.accent; ctx.beginPath(); ctx.arc(px, py, C * 0.23, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // the edges sink into the dark, like a lantern's reach
+      const r = Math.max(w, h) * 0.72, v = ctx.createRadialGradient(w / 2, h / 2, r * 0.38, w / 2, h / 2, r);
+      v.addColorStop(0, 'rgba(22,26,32,0)'); v.addColorStop(1, 'rgba(22,26,32,.92)');
+      ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+    }
+    static dirOf(k) {
+      if (k === 'ArrowRight' || k === 'd' || k === 'D') return [1, 0];
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') return [-1, 0];
+      if (k === 'ArrowDown' || k === 's' || k === 'S') return [0, 1];
+      if (k === 'ArrowUp' || k === 'w' || k === 'W') return [0, -1];
+      return null;
+    }
+    key(k) {
+      if (this.done && (k === 'Enter' || k === ' ')) { this.newMaze(); return true; }
+      const d = MazeScreen.dirOf(k);
+      if (!d) return false;
+      this.held = this.held.filter(x => x.k !== k);
+      d.k = k;
+      this.held.push(d);
+      if (!this.moving) this.step(d[0], d[1]);
+      return true;
+    }
+    keyUp(k) { this.held = this.held.filter(x => x.k !== k); }
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // ================================================================ the other games: sliding tiles
+  // A new picture each game (made from shapes and colors), cut into 3 x 3, 4 x 4 or 5 x 5 tiles with one missing.
+  function makePicture(size) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'), rnd = Math.random, hue = rnd() * 360;
+    const hsl = (h, s, l, a) => 'hsla(' + (((h % 360) + 360) % 360).toFixed(0) + ',' + (s * 100).toFixed(0) + '%,' + (l * 100).toFixed(0) + '%,' + (a == null ? 1 : a) + ')';
+    const bg = g.createLinearGradient(0, 0, size * rnd(), size);
+    bg.addColorStop(0, hsl(hue, 0.55, 0.32)); bg.addColorStop(1, hsl(hue + 50, 0.6, 0.55));
+    g.fillStyle = bg; g.fillRect(0, 0, size, size);
+    const offs = [0, 30, 160, 190, 210];
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = hsl(hue + offs[Math.floor(rnd() * offs.length)] + rnd() * 24 - 12, 0.5 + rnd() * 0.35, 0.35 + rnd() * 0.4, (150 + rnd() * 100) / 255);
+      const x = rnd() * size, y = rnd() * size, s = size * (0.12 + rnd() * 0.32), kind = Math.floor(rnd() * 3);
+      g.save();
+      if (kind === 0) { g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill(); }
+      else if (kind === 1) { g.translate(x, y); g.rotate((rnd() * 60 - 30) * Math.PI / 180); roundRect(g, -s, -s * 0.6, s * 2, s * 1.2, s * 0.25); g.fill(); }
+      else { g.translate(size / 2, size / 2); g.rotate(rnd() * Math.PI); g.translate(-size / 2, -size / 2); for (let k = 0; k < 4; k++) g.fillRect(-size, y + k * s * 0.5, size * 3, s * 0.18); }
+      g.restore();
+    }
+    g.strokeStyle = 'rgba(255,255,255,.78)'; g.lineWidth = size * 0.018;
+    g.beginPath(); g.arc(size * (0.3 + rnd() * 0.4), size * (0.3 + rnd() * 0.4), size * 0.2, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.7)';
+    for (let i = 0; i < 26; i++) { g.beginPath(); g.arc(rnd() * size, rnd() * size, size * 0.012, 0, Math.PI * 2); g.fill(); }
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+
+  class TilesScreen extends Screen {
+    constructor() {
+      super('tiles');
+      this.root.classList.add('tilesview');
+      this.boardEl = el('div', 'tboard', this.root);
+      this.boardEl.addEventListener('click', e => { if (!this.playing) { e.stopPropagation(); if (this.won) this.newGame(); else this.shuffle(); } });
+      this.play = el('div', 'play tplay', this.root, '▶');
+      this.note = el('div', 'qnote tnote', this.root);
+      this.tabs = el('div', 'tabs bottom', this.root);
+      this.tabEls = [3, 4, 5].map(k => {
+        const t = el('div', 'tab', this.tabs, k + '×' + k);
+        t.addEventListener('click', e => { e.stopPropagation(); this.n = k; this.newGame(); });
+        return t;
+      });
+      this.n = 3;
+      new ResizeObserver(() => this.layout()).observe(this.root);
+      this.newGame();
+    }
+    newGame() {
+      this.playing = false; this.won = false; this.started = false; this.moves = 0;
+      this.picture = makePicture(600);
+      this.board = [...Array(this.n * this.n).keys()];
+      this.gap = -1;
+      this.tabEls.forEach((t, i) => t.classList.toggle('on', [3, 4, 5][i] === this.n));
+      this.note.textContent = this.best();
+      this.play.style.display = '';
+      this.setTimer('0:00', null);
+      clearInterval(this.tick);
+      this.build();
+    }
+    best() {
+      const k = String(this.n), t = Store.data.TilesTime[k];
+      return t == null ? '' : time(t) + '   ·   ' + Store.data.TilesMoves[k];
+    }
+    layout() {
+      const w = this.root.clientWidth, h = this.root.clientHeight;
+      this.side = Math.max(120, Math.min(w - (coarse ? 24 : 80), h - (coarse ? 230 : 210)));
+      this.boardEl.style.width = this.boardEl.style.height = this.side + 'px';
+      this.build();
+    }
+    build() {
+      const b = this.boardEl, n = this.n, side = this.side;
+      if (!side) return;
+      b.innerHTML = '';
+      b.classList.toggle('whole', !this.playing);
+      if (!this.playing) { b.style.backgroundImage = 'url(' + this.picture + ')'; return; }
+      b.style.backgroundImage = '';
+      const cell = side / n;
+      this.tiles = [];
+      for (let t = 0; t < n * n; t++) {
+        const d = el('div', 'tl');
+        d.style.width = d.style.height = (cell - 3) + 'px';
+        d.style.backgroundImage = 'url(' + this.picture + ')';
+        d.style.backgroundSize = side + 'px ' + side + 'px';
+        d.style.backgroundPosition = (-(t % n) * cell - 1.5) + 'px ' + (-Math.floor(t / n) * cell - 1.5) + 'px';
+        d.addEventListener('click', e => { e.stopPropagation(); this.click(t); });
+        this.tiles[t] = d;
+        const at = this.board.indexOf(t);
+        if (at < 0) continue;
+        this.place(d, at);
+        b.appendChild(d);
+      }
+    }
+    place(d, at) { const cell = this.side / this.n; d.style.left = (at % this.n) * cell + 1.5 + 'px'; d.style.top = Math.floor(at / this.n) * cell + 1.5 + 'px'; }
+    neighbours(c) {
+      const n = this.n, x = c % n, y = Math.floor(c / n), r = [];
+      if (x > 0) r.push(c - 1); if (x < n - 1) r.push(c + 1); if (y > 0) r.push(c - n); if (y < n - 1) r.push(c + n);
+      return r;
+    }
+    solved() { for (let i = 0; i < this.n * this.n - 1; i++) if (this.board[i] !== i) return false; return true; }
+    // mix by sliding from the solved board, so the puzzle can always be solved
+    shuffle() {
+      const n = this.n, last = n * n - 1;
+      this.board[last] = -1; this.gap = last;
+      let prev = -1;
+      for (let i = 0; i < 60 * n * n; i++) {
+        const opts = this.neighbours(this.gap).filter(c => c !== prev), c = opts[Math.floor(Math.random() * opts.length)];
+        prev = this.gap; this.board[this.gap] = this.board[c]; this.board[c] = -1; this.gap = c;
+      }
+      if (this.solved()) { this.shuffle(); return; }
+      this.playing = true;
+      this.play.style.display = 'none';
+      this.build();
+    }
+    // a tile in the gap's row or column slides (with any between) toward the gap
+    click(tile) {
+      if (!this.playing) return;
+      const n = this.n, at = this.board.indexOf(tile), ax = at % n, ay = Math.floor(at / n), gx = this.gap % n, gy = Math.floor(this.gap / n);
+      if (ax !== gx && ay !== gy) return;
+      const step = ax === gx ? (ay < gy ? -n : n) : (ax < gx ? -1 : 1);
+      while (this.gap !== at && this.playing) this.slide(this.gap + step);
+    }
+    slide(c) {
+      if (!this.playing || c < 0 || c >= this.n * this.n || this.neighbours(this.gap).indexOf(c) < 0) return;
+      if (!this.started) {
+        this.started = true; this.startAt = secsNow();
+        this.tick = setInterval(() => { if (this.started && this.playing) this.setTimer(clock(secsNow() - this.startAt), null); }, 250);
+      }
+      const t = this.board[c];
+      this.board[this.gap] = t; this.board[c] = -1;
+      this.place(this.tiles[t], this.gap);
+      this.gap = c;
+      this.moves++;
+      this.note.textContent = this.moves;
+      if (this.solved()) this.win();
+    }
+    win() {
+      this.playing = false; this.won = true;
+      clearInterval(this.tick);
+      const secs = Math.round((secsNow() - this.startAt) * 10) / 10, k = String(this.n), before = this.best();
+      this.setTimer(time(secs), OK);
+      let better = false;
+      if (Store.data.TilesTime[k] == null || secs < Store.data.TilesTime[k]) { Store.data.TilesTime[k] = secs; better = true; }
+      if (Store.data.TilesMoves[k] == null || this.moves < Store.data.TilesMoves[k]) { Store.data.TilesMoves[k] = this.moves; better = true; }
+      Store.save();
+      this.note.textContent = this.moves + (better || !before ? '' : '      ' + before);
+      this.board[this.n * this.n - 1] = this.n * this.n - 1;
+      setTimeout(() => this.build(), 150);
+    }
+    closed() { clearInterval(this.tick); }
+    key(k) {
+      if (!this.playing) { if (k === 'Enter' || k === ' ') { if (this.won) this.newGame(); else this.shuffle(); return true; } return false; }
+      const n = this.n, gx = this.gap % n, gy = Math.floor(this.gap / n);
+      if (k === 'ArrowLeft' && gx < n - 1) this.slide(this.gap + 1);
+      else if (k === 'ArrowRight' && gx > 0) this.slide(this.gap - 1);
+      else if (k === 'ArrowUp' && gy < n - 1) this.slide(this.gap + n);
+      else if (k === 'ArrowDown' && gy > 0) this.slide(this.gap - n);
+      else return false;
+      return true;
+    }
+  }
+
+  // ================================================================ school: the chalk look
+  const CHALK = { white: '#ECE9E0', yellow: '#F1D27A', green: '#A8E0A0', red: '#F2918A', dim: '#8F9690', faint: '#55605B' };
+  let chalkReady = false;
+  function chalkSetup() {
+    if (chalkReady) return;
+    chalkReady = true;
+    const rnd = seeded(11);
+    // a grainy mask, so anything drawn through it looks like chalk
+    const gc = document.createElement('canvas'); gc.width = gc.height = 160;
+    const gx = gc.getContext('2d'), img = gx.createImageData(160, 160);
+    for (let i = 0; i < 160 * 160; i++) {
+      let a = 140 + Math.floor(rnd() * 116);
+      if (rnd() < 0.11) a = 40 + Math.floor(rnd() * 80);
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = a;
+    }
+    gx.putImageData(img, 0, 0);
+    document.documentElement.style.setProperty('--grain', 'url(' + gc.toDataURL() + ')');
+    // wiped areas and old, half-erased chalk marks
+    const sc = document.createElement('canvas'); sc.width = 900; sc.height = 600;
+    const s = sc.getContext('2d');
+    for (let i = 0; i < 22; i++) {
+      const x = rnd() * 900, y = rnd() * 600, rx = 900 * (0.08 + rnd() * 0.22), ry = 600 * (0.05 + rnd() * 0.12);
+      s.save(); s.translate(x, y); s.scale(1, ry / rx);
+      const g = s.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, 'rgba(236,233,224,.06)'); g.addColorStop(1, 'rgba(236,233,224,0)');
+      s.fillStyle = g; s.beginPath(); s.arc(0, 0, rx, 0, Math.PI * 2); s.fill(); s.restore();
+    }
+    s.strokeStyle = 'rgba(236,233,224,.07)'; s.lineWidth = 1.4;
+    for (let i = 0; i < 9; i++) {
+      const x = rnd() * 900, y = rnd() * 600;
+      s.beginPath(); s.moveTo(x, y);
+      s.bezierCurveTo(x + (rnd() - 0.5) * 300, y + (rnd() - 0.5) * 200, x + (rnd() - 0.5) * 300, y + (rnd() - 0.5) * 200, x + (rnd() - 0.5) * 380, y + (rnd() - 0.5) * 120);
+      s.stroke();
+    }
+    document.documentElement.style.setProperty('--smudge', 'url(' + sc.toDataURL() + ')');
+  }
+  // a chalkboard in a wooden frame
+  function chalkBoard(parent) { chalkSetup(); return el('div', 'board', parent); }
+  function chalk(cls, parent, text) { chalkSetup(); return el('div', 'chalk' + (cls ? ' ' + cls : ''), parent, text); }
+  function chalkWord(text, parent, act) {
+    const w = chalk('cword', parent, text);
+    w.addEventListener('click', e => { e.stopPropagation(); act(); });
+    return w;
+  }
+
+  // ================================================================ school: math questions
+  // The same question maker as on the computer. Grades F to S+; each letter adds an idea: F addition,
+  // D subtraction, C multiplication, B division and fractions, A algebra, S calculus.
+  const MathGen = (() => {
+    const Grades = ['F', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+', 'S-', 'S', 'S+'];
+    const Signs = ['+', '−', '×', '÷', 'x', '∫'];
+    const People = ['Sam', 'Mia', 'Leo', 'Ava', 'Noah', 'Zoe', 'Eli', 'Ruby'];
+    const conceptOf = g => g <= 0 ? 0 : Math.floor((g - 1) / 3) + 1;
+    const topGradeOf = c => c === 0 ? 0 : c * 3;
+    const testSecs = g => [120, 150, 180, 240, 300, 360][conceptOf(g)];
+    const progressFor = s => s >= 9 ? 40 : s === 8 ? 30 : s === 7 ? 20 : s === 6 ? 10 : s === 5 ? 5 : 0;
+    let negOk = false;
+    const R = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+    const NZ = (lo, hi) => { let v; do v = R(lo, hi); while (v === 0); return v; };
+    const N = n => n < 0 ? '−' + (-n) : String(n);
+    const P = n => n < 0 ? '(' + N(n) + ')' : N(n);
+    const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+    const Sup = n => (n < 0 ? '⁻' : '') + String(Math.abs(n)).split('').map(d => SUP[+d]).join('');
+    const Mono = (a, n, first) => {
+      const sign = a < 0 ? (first ? '−' : ' − ') : (first ? '' : ' + '), m = Math.abs(a);
+      if (n === 0) return sign + m;
+      return sign + (m === 1 ? '' : m) + 'x' + (n === 1 ? '' : Sup(n));
+    };
+    const Poly = (coef, pow) => { let s = ''; coef.forEach((c, i) => { if (c !== 0) s += Mono(c, pow[i], s.length === 0); }); return s || '0'; };
+    const Gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a || 1; };
+    const Frac = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = Gcd(n, d); n /= g; d /= g; return d === 1 ? N(n) : N(n) + '/' + d; };
+    const FracRaw = (n, d) => N(n) + '/' + d;
+    const Places = n => { const parts = [], sign = n < 0 ? -1 : 1; let m = Math.abs(n), unit = 1; while (m > 0) { const d = m % 10; if (d) parts.unshift(sign * d * unit); m = Math.floor(m / 10); unit *= 10; } return parts; };
+    const shuf = a => shuffle(a);
+
+    // an answer and likely mistakes -> four choices
+    function Q(ask, answer, wrong, ...steps) {
+      const q = { ask, answer, word: false, steps };
+      const pick = [], posAns = !answer.startsWith('−');
+      const fine = w => w != null && w !== '' && w !== answer && pick.indexOf(w) < 0 && (negOk || !posAns || !w.startsWith('−'));
+      for (const w of wrong) if (fine(w)) pick.push(w);
+      const v = Number(answer.replace('−', '-'));
+      if (pick.length < 3 && !isNaN(v) && answer.indexOf('/') < 0)
+        for (const d of [1, -1, 2, -2, 3, 10, -10, 5]) if (pick.length < 3 && fine(N(v + d))) pick.push(N(v + d));
+      const fr = answer.replace('−', '-').split('/');
+      if (pick.length < 3 && fr.length === 2) {
+        const fn = +fr[0], fd = +fr[1];
+        for (const w of [Frac(fn + 1, fd), Frac(fn, fd + 1), Frac(Math.max(1, fn - 1), fd), Frac(fn, fd + 2), Frac(fn + 2, fd + 1), Frac(fd, Math.max(1, fn))]) if (pick.length < 3 && fine(w)) pick.push(w);
+      }
+      let extra = 1;
+      while (pick.length < 3) pick.push(answer + "'".repeat(extra++));
+      const wrongs = shuf(pick.slice(0, 6)).slice(0, 3);
+      wrongs.push(answer);
+      q.choices = shuf(wrongs);
+      return q;
+    }
+    const Near = (ans, ...mistakes) => [...mistakes.map(N), ...[1, -1, 10, -10, 2].map(d => N(ans + d))];
+
+    function Add(L) {
+      let a, b;
+      if (L <= 0) { a = R(1, 9); b = R(1, 9); }
+      else if (L <= 3) { a = R(10, 89); b = R(5, 89); }
+      else if (L <= 6) { a = R(100, 899); b = R(20, 899); }
+      else if (L <= 9) { a = R(1000, 8999); b = R(100, 8999); }
+      else { a = NZ(-60, 60); b = NZ(-60, 60); }
+      const ans = a + b, steps = [];
+      if (L <= 0 && a + b > 10) { steps.push(a + ' + ' + (10 - a) + ' = 10', '10 + ' + (b - (10 - a)) + ' = ' + ans); }
+      else if (b < 0) steps.push(N(a) + ' + ' + P(b) + ' = ' + N(a) + ' − ' + (-b) + ' = ' + N(ans));
+      else { let cur = a; for (const p of Places(b)) { steps.push(N(cur) + ' + ' + p + ' = ' + N(cur + p)); cur += p; } }
+      return Q(N(a) + ' + ' + P(b), N(ans), Near(ans, a - b, ans + 1), ...steps);
+    }
+    function Sub(L) {
+      let a, b;
+      if (L <= 1) { a = R(6, 20); b = R(1, a - 1); }
+      else if (L === 2) { a = R(20, 99); b = R(3, a - 1); }
+      else if (L === 3) { a = R(100, 999); b = R(10, a - 1); }
+      else if (L <= 9) { a = R(1000, 9999); b = R(100, a - 1); }
+      else { a = NZ(-50, 50); b = NZ(-50, 50); }
+      const ans = a - b, steps = [];
+      if (b < 0) steps.push(N(a) + ' − ' + P(b) + ' = ' + N(a) + ' + ' + (-b) + ' = ' + N(ans));
+      else { let cur = a; for (const p of Places(b)) { steps.push(N(cur) + ' − ' + p + ' = ' + N(cur - p)); cur -= p; } }
+      return Q(N(a) + ' − ' + P(b), N(ans), Near(ans, a + b, b - a), ...steps);
+    }
+    function Mul(L) {
+      let a, b;
+      if (L <= 4) { a = R(2, 10); b = R(2, 10); }
+      else if (L === 5) { a = R(11, 99); b = R(2, 9); }
+      else if (L === 6) { a = R(11, 30); b = R(11, 30); }
+      else if (L <= 9) { a = R(100, 999); b = R(2, 9); }
+      else { a = NZ(-12, 12); b = NZ(-12, 12); if (Math.abs(a) < 2) a = 7; if (Math.abs(b) < 2) b = -6; }
+      const ans = a * b, steps = [];
+      if (a < 0 || b < 0) { steps.push(Math.abs(a) + ' × ' + Math.abs(b) + ' = ' + Math.abs(ans), (a < 0) === (b < 0) ? '− × − = +' : '+ × − = −'); }
+      else if (L <= 4) steps.push(Array(b).fill(a).join(' + ') + ' = ' + ans);
+      else {
+        const splitB = b >= 10, parts = Places(splitB ? b : a), partials = [];
+        let sum = 0;
+        for (const p of parts) { const v = splitB ? a * p : p * b; steps.push((splitB ? a + ' × ' + p : p + ' × ' + b) + ' = ' + v); partials.push(v); sum += v; }
+        steps.push(partials.join(' + ') + ' = ' + sum);
+      }
+      return Q(P(a) + ' × ' + P(b), N(ans), Near(ans, a + b, ans + a, ans - b, -ans), ...steps);
+    }
+    function DivFrac(L) {
+      const kind = L <= 7 ? 0 : L === 8 ? R(1, 2) : L === 9 ? R(3, 4) : R(1, 5);
+      if (kind === 0) { const b = R(2, 12), q = R(2, 12), a = b * q; return Q(a + ' ÷ ' + b, N(q), Near(q, a - b, q + b), b + ' × ? = ' + a, b + ' × ' + q + ' = ' + a); }
+      if (kind === 1) {
+        const b = R(2, 9), q = R(12, 150), a = b * q, big = Math.floor(q / 10) * 10, small = q - big;
+        const st = [b + ' × ' + big + ' = ' + b * big, a + ' − ' + b * big + ' = ' + b * small];
+        if (small > 0) st.push(b + ' × ' + small + ' = ' + b * small);
+        st.push(big + ' + ' + small + ' = ' + q);
+        return Q(a + ' ÷ ' + b, N(q), Near(q, q + 10, q - 10, q * 10), ...st);
+      }
+      if (kind === 2) {
+        const d0 = R(2, 9); let n0 = R(1, d0 - 1);
+        while (Gcd(n0, d0) !== 1) n0 = R(1, d0 - 1);
+        const k = R(2, 6), n = n0 * k, d = d0 * k;
+        return Q(FracRaw(n, d) + ' = ?', Frac(n0, d0), [Frac(n0 + 1, d0), Frac(n0, d0 + 1), Frac(d0, n0), Frac(n0, d0 + 2)], n + ' ÷ ' + k + ' = ' + n0, d + ' ÷ ' + k + ' = ' + d0, Frac(n0, d0));
+      }
+      if (kind === 3) {
+        const ds = [2, 3, 4, 5, 6, 8, 10, 12], d1 = ds[R(0, 7)], d2 = ds[R(0, 7)], n1 = R(1, d1 - 1), n2 = R(1, d2 - 1);
+        const plus = R(0, 1) === 0 || n1 * d2 <= n2 * d1, lcd = d1 / Gcd(d1, d2) * d2, a1 = n1 * (lcd / d1), a2 = n2 * (lcd / d2), top = plus ? a1 + a2 : a1 - a2, op = plus ? ' + ' : ' − ';
+        return Q(FracRaw(n1, d1) + op + FracRaw(n2, d2), Frac(top, lcd),
+          [Frac(plus ? n1 + n2 : n1 - n2, plus ? d1 + d2 : Math.max(1, Math.abs(d1 - d2))), Frac(top + 1, lcd), Frac(top, lcd * 2), Frac(plus ? a1 + a2 : a2 - a1 + lcd, lcd)],
+          FracRaw(n1, d1) + ' = ' + FracRaw(a1, lcd), FracRaw(n2, d2) + ' = ' + FracRaw(a2, lcd), FracRaw(a1, lcd) + op + FracRaw(a2, lcd) + ' = ' + FracRaw(top, lcd), '= ' + Frac(top, lcd));
+      }
+      if (kind === 4) {
+        const d = R(2, 9), n = R(1, d - 1), m = R(2, 15), whole = d * m;
+        return Q(FracRaw(n, d) + ' of ' + whole, N(n * m), Near(n * m, m, Math.floor(whole / n), n * m + d), whole + ' ÷ ' + d + ' = ' + m, m + ' × ' + n + ' = ' + n * m);
+      }
+      const a = R(1, 6), b = R(2, 9), c = R(1, 6), d = R(2, 9);
+      return Q(FracRaw(a, b) + ' × ' + FracRaw(c, d), Frac(a * c, b * d), [Frac(a + c, b + d), Frac(a * d, b * c), Frac(a * c + 1, b * d), Frac(a * c, b + d)],
+        '(' + a + ' × ' + c + ') / (' + b + ' × ' + d + ')', '= ' + FracRaw(a * c, b * d), '= ' + Frac(a * c, b * d));
+    }
+    function Algebra(L) {
+      const kind = L <= 10 ? R(0, 2) : L === 11 ? R(3, 4) : R(5, 8);
+      let x = NZ(-9, 12);
+      if (L <= 10) x = R(1, 15);
+      switch (kind) {
+        case 0: { const a = R(2, 20), b = x + a; return Q('x + ' + a + ' = ' + b + '\nx = ?', N(x), Near(x, b + a), 'x = ' + b + ' − ' + a, 'x = ' + N(x)); }
+        case 1: { const a = R(2, 20), b = x - a; return Q('x − ' + a + ' = ' + N(b) + '\nx = ?', N(x), Near(x, b - a, -x), 'x = ' + N(b) + ' + ' + a, 'x = ' + N(x)); }
+        case 2: { const a = R(2, 9), b = a * x; return Q(a + 'x = ' + N(b) + '\nx = ?', N(x), Near(x, b - a, b * a), 'x = ' + N(b) + ' ÷ ' + a, 'x = ' + N(x)); }
+        case 3: {
+          const a = R(2, 9), b = NZ(-20, 20), c = a * x + b;
+          return Q(Poly([a, b], [1, 0]) + ' = ' + N(c) + '\nx = ?', N(x), Near(x, Math.trunc((c + b) / a), -x, c - b), a + 'x = ' + N(c) + ' − ' + P(b) + ' = ' + N(c - b), 'x = ' + N(c - b) + ' ÷ ' + a + ' = ' + N(x));
+        }
+        case 4: {
+          const a = R(2, 9), n = a <= 3 ? R(2, 5) : a <= 5 ? R(2, 4) : R(2, 3), v = Math.pow(a, n);
+          return Q(a + Sup(n), N(v), Near(v, a * n, Math.pow(a, n - 1), a + n), Array(n).fill(a).join(' × ') + ' = ' + v);
+        }
+        case 5: {
+          const a = R(2, 6), b = NZ(-9, 9), c = a * (x + b), inner = 'x ' + (b < 0 ? '− ' + (-b) : '+ ' + b);
+          return Q(a + '(' + inner + ') = ' + N(c) + '\nx = ?', N(x), Near(x, c / a + b, -x, c - b), inner + ' = ' + N(c) + ' ÷ ' + a + ' = ' + N(c / a), 'x = ' + N(c / a) + (b < 0 ? ' + ' + (-b) : ' − ' + b) + ' = ' + N(x));
+        }
+        case 6: {
+          const a = R(4, 9), c = R(1, a - 1), b = NZ(-15, 15), d = (a - c) * x + b;
+          return Q(Poly([a, b], [1, 0]) + ' = ' + Poly([c, d], [1, 0]) + '\nx = ?', N(x), Near(x, -x, Math.trunc((d + b) / Math.max(1, a - c))), (a - c) + 'x = ' + N(d) + ' − ' + P(b), 'x = ' + N(d - b) + ' ÷ ' + (a - c) + ' = ' + N(x));
+        }
+        case 7: { const s = R(2, 20), v = s * s; return Q('√' + v, N(s), Near(s, Math.floor(v / 2), s + 1, s * 2), s + ' × ' + s + ' = ' + v, '√' + v + ' = ' + s); }
+        default: {
+          const a = NZ(-4, 5), b = NZ(-10, 10), k = NZ(-5, 5), v = a * k * k + b;
+          return Q(Poly([a, b], [2, 0]) + '\nwhen x = ' + N(k), N(v), Near(v, a * 2 * k + b, -a * k * k + b, a * k + b),
+            'x' + Sup(2) + ' = ' + P(k) + ' × ' + P(k) + ' = ' + k * k, N(a) + ' × ' + k * k + ' = ' + N(a * k * k), N(a * k * k) + ' + ' + P(b) + ' = ' + N(v));
+        }
+      }
+    }
+    function Calculus(L) {
+      const kind = L <= 13 ? R(0, 1) : L === 14 ? R(2, 3) : R(4, 5);
+      switch (kind) {
+        case 0: {
+          const a = NZ(-9, 9), n = R(2, 6), ans = Mono(a * n, n - 1, true);
+          return Q('d/dx (' + Mono(a, n, true) + ')', ans, [Mono(a, n - 1, true), Mono(a * n, n, true), Mono(a * n, n + 1, true), Mono(a + n, n - 1, true)], 'd/dx xⁿ = n·xⁿ⁻¹', n + ' · ' + Mono(a, n - 1, true), '= ' + ans);
+        }
+        case 1: {
+          const m = NZ(-6, 6), x1 = R(-5, 5), dx = R(1, 6), x2 = x1 + dx, y1 = R(-9, 9), y2 = y1 + m * dx;
+          return Q('slope from (' + N(x1) + ', ' + N(y1) + ')\nto (' + N(x2) + ', ' + N(y2) + ')', N(m), Near(m, -m, m * dx, dx),
+            '(' + N(y2) + ' − ' + P(y1) + ') ÷ (' + N(x2) + ' − ' + P(x1) + ')', N(y2 - y1) + ' ÷ ' + dx + ' = ' + N(m));
+        }
+        case 2: {
+          const a = NZ(-4, 4), b = NZ(-6, 6), c = R(-9, 9), k = NZ(-3, 3), f = Poly([a, b, c], [3, 1, 0]), df = Poly([3 * a, b], [2, 0]), v = 3 * a * k * k + b;
+          return Q('f(x) = ' + f + '\nf′(' + N(k) + ') = ?', N(v), Near(v, a * k * k * k + b * k + c, 3 * a * k + b, a * k * k + b), 'f′(x) = ' + df, 'f′(' + N(k) + ') = ' + 3 * a + ' · ' + k * k + ' + ' + P(b) + ' = ' + N(v));
+        }
+        case 3: {
+          const a = NZ(-5, 5), b = NZ(-6, 6), c = NZ(-9, 9), n = R(3, 5), ans = Poly([a * n, 2 * b], [n - 1, 1]);
+          return Q('d/dx (' + Poly([a, b, c], [n, 2, 0]) + ')', ans, [Poly([a * n, 2 * b, c], [n - 1, 1, 0]), Poly([a, b], [n - 1, 1]), Poly([a * n, 2 * b], [n, 2]), Poly([a * n, b], [n - 1, 1])],
+            'each term: n·xⁿ⁻¹', 'a number alone → 0', '= ' + ans);
+        }
+        case 4: {
+          const n = R(1, 4), k = NZ(-4, 5), a = k * (n + 1), ans = Mono(k, n + 1, true) + ' + C';
+          return Q('∫ ' + Mono(a, n, true) + ' dx', ans, [Mono(a * (n + 1), n + 1, true) + ' + C', Mono(k, n, true) + ' + C', Mono(a, n + 1, true) + ' + C', Mono(a * n, n - 1, true) + ' + C'],
+            '∫ xⁿ dx = xⁿ⁺¹ ÷ (n+1)', Mono(a, n + 1, true) + ' ÷ ' + (n + 1), '= ' + ans);
+        }
+        default: {
+          const k = R(1, 4), sq = R(0, 1) === 0, a = sq ? 3 * R(1, 3) : 2 * R(1, 5), v = sq ? a / 3 * k * k * k : a / 2 * k * k;
+          const f = Mono(a, sq ? 2 : 1, true), F = sq ? Mono(a / 3, 3, true) : Mono(a / 2, 2, true);
+          return Q('∫₀' + Sup(k) + ' ' + f + ' dx', N(v), Near(v, sq ? a * k * k : a * k, v * 2, v + k), '[ ' + F + ' ] from 0 to ' + k, F.replace('x', '·' + k).replace(/^·/, '') + ' − 0 = ' + N(v));
+        }
+      }
+    }
+    function WordProblem(concept, L) {
+      const who = People[R(0, People.length - 1)];
+      let q;
+      switch (concept) {
+        case 0: { const a = R(12, L >= 7 ? 900 : 90), b = R(8, L >= 7 ? 900 : 90); q = Q(who + ' has ' + a + ' marbles and finds ' + b + ' more. How many marbles now?', N(a + b), Near(a + b, a - b), a + ' + ' + b + ' = ' + (a + b)); break; }
+        case 1: { const a = R(40, L >= 7 ? 999 : 99), b = R(5, a - 1); q = Q('A shelf holds ' + a + ' books. ' + b + ' are taken out. How many are left?', N(a - b), Near(a - b, a + b), a + ' − ' + b + ' = ' + (a - b)); break; }
+        case 2: { const a = R(3, 12), b = R(4, 25); q = Q('There are ' + a + ' boxes with ' + b + ' pencils in each. How many pencils?', N(a * b), Near(a * b, a + b), a + ' × ' + b + ' = ' + a * b); break; }
+        case 3: {
+          if (R(0, 1) === 0) { const b = R(3, 9), e = R(3, 15), a = b * e; q = Q(a + ' stickers are shared equally by ' + b + ' friends. How many does each get?', N(e), Near(e, a - b, e + b), a + ' ÷ ' + b + ' = ' + e); }
+          else {
+            const d = [6, 8, 10, 12][R(0, 3)], n = R(1, d - 1);
+            q = Q('A pizza is cut into ' + d + ' slices. ' + who + ' eats ' + n + '. What fraction is left?', Frac(d - n, d), [Frac(n, d), FracRaw(d - n, n), Frac(d - n + 1, d)], d + ' − ' + n + ' = ' + (d - n), '= ' + FracRaw(d - n, d), '= ' + Frac(d - n, d));
+          }
+          break;
+        }
+        case 4: { const a = R(2, 9), b = R(1, 20), x = R(2, 15), c = a * x + b; q = Q(who + ' thinks of a number, times it by ' + a + ' and adds ' + b + '. The answer is ' + c + '. What was the number?', N(x), Near(x, Math.trunc((c + b) / a), c - b), a + 'x + ' + b + ' = ' + c, a + 'x = ' + (c - b), 'x = ' + x); break; }
+        case 5: { const a = R(2, 6), b = R(1, 9), t = R(1, 5), v = 2 * a * t + b; q = Q('A car has gone d = ' + a + 't² + ' + b + 't metres after t seconds. How fast is it going at t = ' + t + '?', N(v), Near(v, a * t * t + b * t, a * t + b, 2 * a * t), 'speed = d′ = ' + 2 * a + 't + ' + b, 2 * a + ' · ' + t + ' + ' + b + ' = ' + v); break; }
+        default: return null;
+      }
+      q.word = true;
+      return q;
+    }
+    function make(concept, L, word) {
+      negOk = L >= 10;
+      if (word) { const q = WordProblem(concept, L); if (q) return q; }
+      return [Add, Sub, Mul, DivFrac, Algebra, Calculus][concept](L);
+    }
+    return {
+      Grades, Signs, Top: 15, conceptOf, topGradeOf, testSecs, progressFor,
+      // a test question: mostly the newest idea, sometimes an earlier one (harder for your level); from C up, some word problems
+      forTest(g) { const cur = conceptOf(g), c = cur === 0 || Math.random() < 0.6 ? cur : R(0, cur - 1); return make(c, g, g >= 4 && Math.random() < 0.2); },
+      // practice for one idea: at your grade if it is your newest idea, otherwise at that idea's own top level
+      forPractice(c, g) { const L = c === conceptOf(g) ? g : topGradeOf(c); return make(c, L, L >= 4 && Math.random() < 0.2); }
+    };
+  })();
+
+  // ================================================================ school: math screens
+  // four big chalk boxes, easy to hit with a thumb (keys 1-4 on a computer)
+  class Choices {
+    constructor(parent) {
+      this.el = el('div', 'choices', parent);
+      this.boxes = [0, 1, 2, 3].map(i => {
+        const b = el('div', 'cbox', this.el);
+        b.addEventListener('click', e => { e.stopPropagation(); if (!this.locked && this.picked) this.picked(i); });
+        return b;
+      });
+      this.locked = false; this.picked = null;
+    }
+    show(q) {
+      this.q = q; this.locked = false;
+      this.boxes.forEach((b, i) => { b.className = 'cbox'; b.innerHTML = ''; chalk('ctext', b, q.choices[i]); });
+    }
+    get right() { return this.q.choices.indexOf(this.q.answer); }
+    // green if right; if wrong, red, with the right one in green
+    mark(i) {
+      this.locked = true;
+      this.boxes[this.right].classList.add('ok');
+      if (i !== this.right) this.boxes[i].classList.add('bad');
+      return i === this.right;
+    }
+  }
+  function questionEl(q, parent) {
+    const d = chalk('cq' + (q.word ? ' word' : ''), parent, q.ask);
+    return d;
+  }
+  function progressBar(parent) {
+    const b = el('div', 'cbar', parent), f = el('div', 'fill', b);
+    return { set(p, anim) { f.style.transition = anim ? 'width .9s cubic-bezier(.2,.7,.3,1)' : 'none'; f.style.width = Math.max(0, Math.min(100, p)) + '%'; } };
+  }
+
+  class MathMenu extends Screen {
+    constructor() {
+      super('school');
+      chalkBoard(this.root);
+      const c = el('div', 'center', this.root);
+      this.grade = chalk('cgrade', c);
+      this.bar = progressBar(c);
+      const row = el('div', 'row crow', c);
+      chalkWord('learn', row, () => Shell.go(new MathLearn()));
+      chalkWord('test', row, () => Shell.go(new MathTest()));
+    }
+    enter() { this.grade.textContent = MathGen.Grades[Store.data.MathGrade]; this.bar.set(Store.data.MathProgress, false); }
+    key(k) {
+      if (k === '1') Shell.go(new MathLearn()); else if (k === '2') Shell.go(new MathTest()); else return false;
+      return true;
+    }
+  }
+
+  // learn: a worked example step by step, then untimed practice; the signs at the bottom are the ideas reached
+  class MathLearn extends Screen {
+    constructor() {
+      super('school');
+      chalkBoard(this.root);
+      this.page = el('div', 'mpage', this.root);
+      this.qbox = el('div', 'qbox', this.page);
+      this.steps = el('div', 'csteps', this.page);
+      this.choices = new Choices(this.page);
+      this.choices.picked = i => this.pick(i);
+      this.tabs = el('div', 'ctabs', this.root);
+      this.concept = MathGen.conceptOf(Store.data.MathGrade);
+      this.root.addEventListener('click', () => this.advance());
+      this.timer = 0;
+      this.buildTabs();
+    }
+    buildTabs() {
+      this.tabs.innerHTML = '';
+      for (let c = 0; c <= MathGen.conceptOf(Store.data.MathGrade); c++) {
+        const t = chalkWord(MathGen.Signs[c], this.tabs, () => { this.concept = c; this.buildTabs(); this.example(); });
+        if (c === this.concept) t.classList.add('on');
+      }
+    }
+    enter(first) { if (first) this.example(); }
+    closed() { clearTimeout(this.timer); }
+    example() {
+      clearTimeout(this.timer);
+      this.st = 'example';
+      this.q = MathGen.forPractice(this.concept, Store.data.MathGrade);
+      this.qbox.innerHTML = ''; questionEl(this.q, this.qbox);
+      this.steps.innerHTML = ''; this.shown = 0;
+      this.choices.el.style.display = 'none';
+    }
+    line(s, cls) { chalk('cstep' + (cls ? ' ' + cls : ''), this.steps, s); }
+    practice() {
+      clearTimeout(this.timer);
+      this.st = 'practice';
+      this.q = MathGen.forPractice(this.concept, Store.data.MathGrade);
+      this.qbox.innerHTML = ''; questionEl(this.q, this.qbox);
+      this.steps.innerHTML = '';
+      this.choices.el.style.display = '';
+      this.choices.show(this.q);
+    }
+    pick(i) {
+      if (this.st !== 'practice') return;
+      if (this.choices.mark(i)) { this.timer = setTimeout(() => this.practice(), 500); return; }
+      this.st = 'missed';
+      for (const s of this.q.steps) this.line(s);
+    }
+    advance() {
+      if (this.st === 'example') {
+        if (this.shown < this.q.steps.length) this.line(this.q.steps[this.shown]);
+        else if (this.shown === this.q.steps.length) this.line('= ' + this.q.answer, 'y');
+        else { this.practice(); return; }
+        this.shown++;
+      } else if (this.st === 'missed') this.practice();
+    }
+    key(k) {
+      if (this.st === 'practice' && k >= '1' && k <= '4') { this.pick(+k - 1); return true; }
+      if (k === 'Enter' || k === ' ') { this.advance(); return true; }
+      return false;
+    }
+  }
+
+  // test: 10 questions against the clock
+  class MathTest extends Screen {
+    constructor() {
+      super('school');
+      chalkBoard(this.root);
+      this.grade = Store.data.MathGrade;
+      this.ready = el('div', 'center', this.root);
+      chalk('cgrade', this.ready, MathGen.Grades[this.grade]);
+      const play = el('div', 'cplay', this.ready, '▶');
+      play.addEventListener('click', e => { e.stopPropagation(); this.begin(); });
+      this.dots = el('div', 'cdots', this.root);
+      this.page = el('div', 'mpage test', this.root);
+      this.qbox = el('div', 'qbox', this.page);
+      this.choices = new Choices(this.page);
+      this.choices.picked = i => this.pick(i);
+      this.done = el('div', 'cdone', this.root);
+      this.root.addEventListener('click', () => { if (this.st === 'done') Shell.backOne(); });
+      this.tick = 0; this.after = 0;
+      this.only('ready');
+      this.setTimer(clock(MathGen.testSecs(this.grade)), null);
+    }
+    closed() { clearInterval(this.tick); clearTimeout(this.after); }
+    only(s) {
+      this.st = s;
+      this.ready.style.display = s === 'ready' ? '' : 'none';
+      this.page.style.display = this.dots.style.display = s === 'run' ? '' : 'none';
+      this.done.style.display = s === 'done' ? '' : 'none';
+    }
+    begin() {
+      this.at = 0; this.score = 0; this.missed = [];
+      this.dots.innerHTML = '';
+      for (let i = 0; i < 10; i++) el('span', null, this.dots);
+      this.only('run');
+      this.start = secsNow();
+      clearInterval(this.tick);
+      this.tick = setInterval(() => this.onTick(), 200);
+      this.ask();
+    }
+    ask() { this.q = MathGen.forTest(this.grade); this.qbox.innerHTML = ''; questionEl(this.q, this.qbox); this.choices.show(this.q); }
+    onTick() {
+      if (this.st !== 'run') return;
+      const rem = MathGen.testSecs(this.grade) - (secsNow() - this.start);
+      if (rem <= 0) { this.finish(); return; }
+      this.setTimer(clock(Math.ceil(rem)), rem <= 10 ? CHALK.yellow : null);
+    }
+    pick(i) {
+      if (this.st !== 'run' || this.choices.locked) return;
+      const ok = this.choices.mark(i);
+      this.dots.children[this.at].className = ok ? 'ok' : 'bad';
+      if (ok) this.score++; else this.missed.push([this.q, this.q.choices[i]]);
+      this.after = setTimeout(() => { this.at++; if (this.at >= 10) this.finish(); else this.ask(); }, 420);
+    }
+    // the score, the grade bar filling (or a new grade), and the questions you missed
+    finish() {
+      clearInterval(this.tick); clearTimeout(this.after);
+      const d = Store.data, was = d.MathGrade, pctWas = d.MathProgress;
+      let up = this.score === 10;
+      if (!up) { d.MathProgress = Math.min(100, d.MathProgress + MathGen.progressFor(this.score)); if (d.MathProgress >= 100) up = true; }
+      if (up && d.MathGrade < MathGen.Top) { d.MathGrade++; d.MathProgress = 0; } else if (up) d.MathProgress = 100;
+      Store.save();
+      this.setTimer(time(secsNow() - this.start), this.score === 10 ? CHALK.green : null);
+      const box = this.done;
+      box.innerHTML = '';
+      const s = chalk('cscore', box, this.score + ' / 10');
+      if (this.score === 10) s.style.color = CHALK.green;
+      const g = chalk('cgrade small', box, MathGen.Grades[d.MathGrade]);
+      const bar = progressBar(box), moved = d.MathGrade !== was;
+      bar.set(moved ? 0 : pctWas, false);
+      requestAnimationFrame(() => requestAnimationFrame(() => bar.set(d.MathProgress, true)));
+      if (moved) g.classList.add('pop');
+      for (const [q, pick] of this.missed) {
+        const line = el('div', 'cmiss', box);
+        chalk(null, line, (q.word ? q.ask : q.ask.replace('\n', '   ')) + '   = ' + q.answer);
+        chalk('struck', line, pick);
+      }
+      this.only('done');
+    }
+    key(k) {
+      if (this.st === 'ready' && (k === 'Enter' || k === ' ')) { this.begin(); return true; }
+      if (this.st === 'run' && k >= '1' && k <= '4') { this.pick(+k - 1); return true; }
+      if (this.st === 'done' && (k === 'Enter' || k === ' ')) { Shell.backOne(); return true; }
+      return false;
+    }
+  }
+
   // ================================================================ data, keys, keypad, start
   const Data = { pi: '', help: '' };
 
@@ -3005,6 +4056,9 @@
       b.addEventListener('click', e => { e.preventDefault(); const s = Shell.current; if (s) s.key(k); });
     }
   }
+
+  // letting go of a key (the maze keeps walking while an arrow is held)
+  document.addEventListener('keyup', e => { const s = Shell.current; if (s && s.keyUp) s.keyUp(e.key); });
 
   document.addEventListener('keydown', e => {
     const a = document.activeElement;
