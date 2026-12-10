@@ -3230,8 +3230,9 @@
   }
 
   // Top-down maze: start in the open home square, find the stars hidden at far dead ends, bring them all home.
-  // Keys: arrows or WASD (hold to keep going). Touch: put a finger down and slide it the way you want to go;
-  // keep it there to keep walking.
+  // Keys: arrows or WASD (hold to keep going). Touch: the screen is split into four sides from the middle
+  // (left, right, top, bottom, marked by faint arrows). Tap a side to step that way, hold it to keep walking,
+  // and slide your finger to another side to turn.
   class MazeScreen extends Screen {
     constructor() {
       super('maze');
@@ -3242,23 +3243,24 @@
       this.note = el('div', 'qnote', this.root);
       this.cell = 46; this.zoom = coarse ? Math.min(1, innerWidth / (8.5 * 46)) : 1;
       this.held = []; this.touch = null; this.touchDir = null; this.frame = 0;
-      this.cv.addEventListener('pointerdown', e => { this.touch = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; try { this.cv.setPointerCapture(e.pointerId); } catch (err) { } });
+      // which side of the screen a point is on: the screen is cut corner to corner into four
+      const sideOf = e => {
+        const r = this.cv.getBoundingClientRect();
+        const nx = (e.clientX - r.left - r.width / 2) / (r.width / 2), ny = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+        return Math.abs(nx) > Math.abs(ny) ? [Math.sign(nx) || 1, 0] : [0, Math.sign(ny) || 1];
+      };
+      this.cv.addEventListener('pointerdown', e => {
+        if (this.done) { this.newMaze(); return; }
+        try { this.cv.setPointerCapture(e.pointerId); } catch (err) { }
+        this.touch = { id: e.pointerId };
+        this.touchDir = sideOf(e);
+        this.queued = this.touchDir;   // a quick tap still takes one step
+      });
       this.cv.addEventListener('pointermove', e => {
-        const t = this.touch;
-        if (!t || t.id !== e.pointerId) return;
-        const dx = e.clientX - t.x, dy = e.clientY - t.y;
-        if (Math.hypot(dx, dy) < 16) return;
-        t.moved = true;
-        this.touchDir = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-        // turning: measure the next slide from here
-        if (Math.hypot(dx, dy) > 70) { t.x = e.clientX - dx * 0.5; t.y = e.clientY - dy * 0.5; }
+        if (this.touch && this.touch.id === e.pointerId) this.touchDir = sideOf(e);
       });
       const up = e => {
-        const t = this.touch;
-        if (!t || t.id !== e.pointerId) return;
-        if (!t.moved && this.done) this.newMaze();
-        // a quick swipe still takes one step
-        else if (t.moved && !t.stepped && this.touchDir) this.queued = this.touchDir;
+        if (!this.touch || this.touch.id !== e.pointerId) return;
         this.touch = null; this.touchDir = null;
       };
       this.cv.addEventListener('pointerup', up);
@@ -3388,6 +3390,23 @@
       const r = Math.max(w, h) * 0.72, v = ctx.createRadialGradient(w / 2, h / 2, r * 0.38, w / 2, h / 2, r);
       v.addColorStop(0, 'rgba(22,26,32,0)'); v.addColorStop(1, 'rgba(22,26,32,.92)');
       ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+      // touch screens: a faint arrow on each side shows where to tap; the side you hold lights up
+      if (coarse && !this.done) {
+        const d = this.touchDir, sb = safeBottom();
+        const arrows = [[1, 0, w - 26, h / 2], [-1, 0, 26, h / 2], [0, 1, w / 2, h - 34 - sb], [0, -1, w / 2, 146]];
+        ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [ax, ay, x, y] of arrows) {
+          const on = d && d[0] === ax && d[1] === ay;
+          ctx.strokeStyle = on ? 'rgba(92,207,166,.85)' : 'rgba(231,234,238,.22)';
+          ctx.beginPath();
+          // a chevron pointing (ax, ay)
+          const s = 10, px = -ay, py = ax;
+          ctx.moveTo(x - ax * s + px * s, y - ay * s + py * s);
+          ctx.lineTo(x, y);
+          ctx.lineTo(x - ax * s - px * s, y - ay * s - py * s);
+          ctx.stroke();
+        }
+      }
     }
     static dirOf(k) {
       if (k === 'ArrowRight' || k === 'd' || k === 'D') return [1, 0];
@@ -3530,9 +3549,10 @@
       const n = this.n, at = this.board.indexOf(tile), ax = at % n, ay = Math.floor(at / n), gx = this.gap % n, gy = Math.floor(this.gap / n);
       if (ax !== gx && ay !== gy) return;
       const step = ax === gx ? (ay < gy ? -n : n) : (ax < gx ? -1 : 1);
-      while (this.gap !== at && this.playing) this.slide(this.gap + step);
+      while (this.gap !== at && this.playing) this.move(this.gap + step);
     }
-    slide(c) {
+    // (not called slide: every Screen has a slide setting already)
+    move(c) {
       if (!this.playing || c < 0 || c >= this.n * this.n || this.neighbours(this.gap).indexOf(c) < 0) return;
       if (!this.started) {
         this.started = true; this.startAt = secsNow();
@@ -3563,10 +3583,10 @@
     key(k) {
       if (!this.playing) { if (k === 'Enter' || k === ' ') { if (this.won) this.newGame(); else this.shuffle(); return true; } return false; }
       const n = this.n, gx = this.gap % n, gy = Math.floor(this.gap / n);
-      if (k === 'ArrowLeft' && gx < n - 1) this.slide(this.gap + 1);
-      else if (k === 'ArrowRight' && gx > 0) this.slide(this.gap - 1);
-      else if (k === 'ArrowUp' && gy < n - 1) this.slide(this.gap + n);
-      else if (k === 'ArrowDown' && gy > 0) this.slide(this.gap - n);
+      if (k === 'ArrowLeft' && gx < n - 1) this.move(this.gap + 1);
+      else if (k === 'ArrowRight' && gx > 0) this.move(this.gap - 1);
+      else if (k === 'ArrowUp' && gy < n - 1) this.move(this.gap + n);
+      else if (k === 'ArrowDown' && gy > 0) this.move(this.gap - n);
       else return false;
       return true;
     }

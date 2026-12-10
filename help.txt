@@ -11,7 +11,7 @@ The other games have a dial of their own: tap it to spin, or tap a game: the maz
 
 ## Maze
 A new maze every time. You start in the open square in the middle, with ways out on every side.
-To walk, put a finger down anywhere and slide it the way you want to go; keep your finger there to keep walking, and slide another way to turn. (On a computer: arrow keys or W A S D, and the mouse wheel zooms.)
+To walk, tap a side of the screen: the right side steps right, the left side left, the top up and the bottom down (the faint arrows at the edges show the four sides). Hold to keep walking; slide your finger to another side to turn. (On a computer: arrow keys or W A S D, and the mouse wheel zooms.)
 Five stars are hidden at far dead ends. Find them all and bring them back to the middle square. The stars at the top fill in as you find them.
 The timer starts on your first step and turns green when you are home with every star. If you didn't beat your best time, your best shows at the bottom. Tap after you finish: a new maze.
 
