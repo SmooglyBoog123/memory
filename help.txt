@@ -5,6 +5,37 @@ Hold the dial down for a moment to open the major system (00–99).
 Your name, the cog (settings) and ? (this help) are only on the home screen.
 The footprints in the bottom left corner walk you over to the other games (not memory); the footprints in their top right corner walk you back.
 The pencil in the bottom right corner takes you to school; the pencil in school's top left corner brings you back.
+The chip in the top left corner takes you to the casino; the chip in the casino's bottom right corner brings you back.
+
+# Casino
+Blackjack (top) and roulette (bottom). Tap one, or tap the dial to let it pick. Your wallet shows at the top.
+## Money
+You have a bank account and a wallet. The bank gets $100 on each day you visit the casino (the first visit counts as day one). Days you don't visit are not paid. If you lose everything, come back tomorrow.
+Hold the dial down for the ATM. withdraw moves money from the bank to your wallet; deposit puts winnings back in the bank so you don't gamble them. Pick $20, $50, $100, $200 or all, or type an amount on the ATM's keypad and tap ↵. C clears it. An amount you don't have turns red.
+statement shows the bank's latest entries and your statistics: hands, wins, losses, pushes, blackjacks, money wagered, net win or loss, and your best single round, for blackjack and roulette.
+Money is kept for each person, separately on this phone (the computer has its own). Settings › reset › all clears the casino statistics but not your money.
+## Chips and limits
+Real casino chip colours: $1 white, $5 red, $25 green, $100 black, $500 purple, $1,000 orange ($2.50 pink and 50¢ only come back as payouts). Tap the chip to bet with at the bottom.
+Table limits: $5 minimum, $1,000 maximum per bet.
+Every card and every spin comes from your phone's secure random source, the same kind certified casino games use. Nothing is weighted.
+## Roulette
+European roulette: one green zero, 37 pockets, the real wheel order and table layout. On the phone held upright the table runs top to bottom, as you would see it from the end of a real table. On average the house keeps 2.7 % of every bet.
+Tap to put a chip down. Where you tap decides the bet, like a real table: on a number (straight up, pays 35 to 1), on the line between two numbers (split, 17 to 1), on the outer line of a row of three (street, 11 to 1), where four numbers meet (corner, 8 to 1), where two rows meet on the outer line (six line, 5 to 1), on the zero line (0 with one number: split; 0-1-2 or 0-2-3: 11 to 1; the corner of 0, 1, 2 and 3: first four, 8 to 1). Outside: dozens and columns (2 to 1), red, black, even, odd, 1-18 and 19-36 (1 to 1; they lose on zero).
+The racetrack (the oval) places the French call bets with the chip you picked, one chip per part: tap a number for it and two neighbours each side on the wheel (5 chips). TIER: tiers du cylindre (6 chips on splits, 12 numbers opposite zero). ORPHELINS (5 chips, 8 numbers). VOISINS: voisins du zéro (9 chips, the 17 numbers around zero). ZERO: jeu zéro (4 chips, 7 numbers).
+Hold a finger on a spot to pick its chips up. undo takes back the last chips; clear picks everything up; rebet puts the last spin's bets back; spin launches the ball.
+The minimum: every outside bet at least $5, and your inside bets together at least $5. Bets that are too small flash red and the ball isn't launched.
+After the spin the gold marker sits on the winning number. Winning bets are paid into your wallet and stay on the table (like real roulette: pick them up or let them ride); losing bets are taken. The board beside the wheel lists the latest numbers: red on the right, black on the left, zero in the middle.
+You can't leave while the ball is rolling. Chips still on the table go back in your wallet when you leave.
+## Blackjack
+Las Vegas Strip rules: six decks in a shoe, shuffled with a cut card about three quarters of the way in. The dealer stands on all 17s and checks for blackjack when showing an ace or a ten. Blackjack pays 3 to 2. With perfect play the house keeps about 0.35 %.
+Tap the circle to bet the chip you picked. deal starts the hand; clear takes the bet back; rebet puts your last bet back; deal with an empty circle bets the same as last time.
+hit, stand, double (double your bet for one more card, on any first two cards, also after splitting), split (two cards of the same value become two hands, up to four; split aces get one card each), surrender (give up half your bet, only on your first two cards).
+When the dealer shows an ace you are offered insurance (insure or no): half your bet, paid 2 to 1 if the dealer has blackjack. With a blackjack of your own this is even money.
+There are no totals on the table, like a real casino: add up your own cards. After the hand: win, lose, push (a tie, your bet back), bust or blackjack. next (or a tap) clears the cards into the tray; the dealer does it by itself after a moment.
+The tray on the left fills as cards are used and the shoe on the right empties. When the cut card comes out the dealer finishes the hand and shuffles a new shoe.
+## Card counting
+Keep the Hi-Lo running count as the cards show: 2 to 6 count +1, 7 to 9 count 0, tens and aces count -1. The dealer's face-down card counts when it is turned over. A new shoe starts again at 0.
+Between hands, tap count, type your running count (use - for minus) and tap done. You see your answer (green if right), the real running count, the true count (running count divided by the decks left) and how many decks are left.
 
 # Games
 The other games have a dial of their own: tap it to spin, or tap a game: the maze (top) or sliding tiles (bottom).
